@@ -129,6 +129,5 @@ struct nlattr {
 #define	NLA_F_NESTED		(1 << 15)
 #define	NLA_F_NET_BYTEORDER	(1 << 14)
 #define	NLA_TYPE_MASK		(~(NLA_F_NESTED | NLA_F_NET_BYTEORDER))
-#define	NLA_ALIGNTO		NL_ITEM_ALIGN_SIZE
 #define	NLA_ALIGN(len)		NL_ITEM_ALIGN(len)
 #define	NLA_HDRLEN		((int)sizeof(struct nlattr))

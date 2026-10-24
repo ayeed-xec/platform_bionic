@@ -52,7 +52,6 @@ struct genlmsghdr {
 
 #define	CTRL_CMD_GETFAMILY	3
 
-#define	CTRL_ATTR_FAMILY_ID	1
 #define	CTRL_ATTR_FAMILY_NAME	2
 #define	CTRL_ATTR_MCAST_GROUPS	7
 
