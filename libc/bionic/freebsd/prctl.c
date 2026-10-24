@@ -37,9 +37,9 @@
  *		pthread_getname_np(3) uses the same code for the other
  *		threads of the process.
  * PR_GET_DUMPABLE, PR_SET_DUMPABLE
- *		procctl(2) PROC_TRACE_STATUS and PROC_TRACE_CTL: on FreeBSD,
- *		this switch controls both core dumps and ptrace(2).  A
- *		set-user-ID process is never dumpable.
+ *		procctl(2) PROC_DUMPABLE_STATUS and PROC_DUMPABLE_CTL on the
+ *		calling process.  The attribute controls both core dumps and
+ *		new ptrace(2) attaches, and a change of credentials resets it.
  */
 
 #include <errno.h>
@@ -50,10 +50,10 @@
 
 /* FreeBSD <sys/wait.h> idtype_t and <sys/procctl.h> values. */
 #define	FREEBSD_P_PID			0
-#define	PROC_TRACE_CTL			7
-#define	PROC_TRACE_STATUS		8
-#define	PROC_TRACE_CTL_ENABLE		1
-#define	PROC_TRACE_CTL_DISABLE		2
+#define	PROC_DUMPABLE_CTL		25
+#define	PROC_DUMPABLE_STATUS		26
+#define	PROC_DUMPABLE_ENABLE		1
+#define	PROC_DUMPABLE_DISABLE		2
 
 /* FreeBSD <sys/param.h>: the kernel keeps 19 bytes of a thread name. */
 #define	FREEBSD_MAXCOMLEN		19
@@ -110,12 +110,9 @@ get_dumpable(void)
 {
 	int status;
 
-	if (issetugid())
-		return (0);
-	if (__procctl(FREEBSD_P_PID, getpid(), PROC_TRACE_STATUS,
-	    &status) != 0)
+	if (__procctl(FREEBSD_P_PID, 0, PROC_DUMPABLE_STATUS, &status) != 0)
 		return (-1);
-	return (status == -1 ? 0 : 1);
+	return (status == PROC_DUMPABLE_ENABLE ? 1 : 0);
 }
 
 static int
@@ -125,16 +122,16 @@ set_dumpable(unsigned long arg)
 
 	switch (arg) {
 	case 0:
-		ctl = PROC_TRACE_CTL_DISABLE;
+		ctl = PROC_DUMPABLE_DISABLE;
 		break;
 	case 1:
-		ctl = PROC_TRACE_CTL_ENABLE;
+		ctl = PROC_DUMPABLE_ENABLE;
 		break;
 	default:
 		errno = EINVAL;
 		return (-1);
 	}
-	return (__procctl(FREEBSD_P_PID, getpid(), PROC_TRACE_CTL, &ctl));
+	return (__procctl(FREEBSD_P_PID, 0, PROC_DUMPABLE_CTL, &ctl));
 }
 
 int
