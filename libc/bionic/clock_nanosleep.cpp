@@ -37,10 +37,13 @@ int clock_nanosleep(clockid_t clock_id, int flags, const timespec* in, timespec*
 #if defined(__FreeBSD__)
   // FreeBSD returns at once for a negative tv_sec; Linux gives EINVAL.
   if (in != nullptr && in->tv_sec < 0) return EINVAL;
-#endif
-
+  // The FreeBSD system call returns the error number, as POSIX
+  // clock_nanosleep() does, and leaves errno alone.
+  return __clock_nanosleep(clock_id, flags, in, out);
+#else
   ErrnoRestorer errno_restorer;
   return (__clock_nanosleep(clock_id, flags, in, out) == 0) ? 0 : errno;
+#endif
 }
 
 #if defined(__FreeBSD__)
