@@ -242,6 +242,9 @@ __epoll_pwait2:epoll_pwait2(int, struct epoll_event*, int, const struct timespec
 __inotify_add_watch_at:inotify_add_watch_at(int, int, const char*, uint32_t)  arm64  N  inotify_add_watch
 inotify_rm_watch(int, uint32_t)                     arm64  E  inotify_rm_watch
 
+# mac_privsets(4): capget(), capset() and the capability options of prctl().
+__mac_syscall:mac_syscall(const char*, int, void*)  arm64  F  -
+
 # Kernel modules.
 kldload(const char*)                                arm64  F  -
 kldfind(const char*)                                arm64  F  -

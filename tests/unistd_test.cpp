@@ -1559,9 +1559,6 @@ TEST(UNISTD_TEST, getdomainname) {
 }
 
 TEST(UNISTD_TEST, setdomainname) {
-#if defined(__FreeBSD__)
-  GTEST_SKIP() << "bionic-freebsd: no capabilities yet (parity K6)";
-#else
   __user_cap_header_struct header = {.version = _LINUX_CAPABILITY_VERSION_3};
 
   __user_cap_data_struct old_caps[_LINUX_CAPABILITY_U32S_3];
@@ -1584,7 +1581,6 @@ TEST(UNISTD_TEST, setdomainname) {
   if (has_admin) {
     ASSERT_EQ(0, capset(&header, &old_caps[0])) << "failed to restore admin privileges";
   }
-#endif
 }
 
 TEST(UNISTD_TEST, execve_failure) {
