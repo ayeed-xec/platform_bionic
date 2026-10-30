@@ -26,10 +26,9 @@
  */
 
 /*
- * The real-time clock ioctls of Linux, for <linux/rtc.h>.  FreeBSD has no
- * RTC device: the kernel reads the clock at boot and writes it when the
- * time is set.  The names have the Linux values, and /dev/rtc does not
- * exist, so a program fails when it opens the device.
+ * The real-time clock ioctls of Linux, for <linux/rtc.h>.  The names are
+ * the rtc(4) ioctls of the FreeBSD fork (<sys/rtcio.h>), which take the
+ * same structures, on /dev/rtc and /dev/rtcN.
  */
 
 #pragma once
@@ -54,7 +53,7 @@ struct rtc_wkalrm {
 
 #define	RTC_AF		0x20
 
-#define	RTC_RD_TIME	0x80247009
-#define	RTC_SET_TIME	0x4024700a
-#define	RTC_WKALM_SET	0x4028700f
-#define	RTC_WKALM_RD	0x80287010
+#define	RTC_RD_TIME	0x40245201	/* RTCIOCRDTIME */
+#define	RTC_SET_TIME	0x80245202	/* RTCIOCSETTIME */
+#define	RTC_WKALM_RD	0x40285203	/* RTCIOCWKALMRD */
+#define	RTC_WKALM_SET	0x80285204	/* RTCIOCWKALMSET */
