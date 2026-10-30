@@ -38,8 +38,16 @@
  *
  * Linux checks the policy and the priority before the privilege, FreeBSD
  * after it, so sched_setscheduler() checks them first.  The priority
- * ranges are those of the FreeBSD system calls, so they agree with
- * sched_get_priority_min(2) and sched_get_priority_max(2).
+ * ranges of SCHED_FIFO and SCHED_RR are those of the FreeBSD system calls,
+ * so they agree with sched_get_priority_min(2) and
+ * sched_get_priority_max(2).
+ *
+ * SCHED_OTHER takes only the priority 0, as on Linux.  Linux lets any
+ * user set it, but FreeBSD's sched_setscheduler(2) wants a privilege for
+ * each policy.  rtprio_thread(2) wants none for the timeshare class, so
+ * sched_setscheduler() sets SCHED_OTHER with it.  rtprio_thread(2) takes
+ * no SCHED_RESET_ON_FORK, so SCHED_OTHER with that flag still goes to
+ * sched_setscheduler(2).
  *
  * The timeshare scheduler computes the priority of a thread that is not
  * realtime itself, and sched_getparam(2) reports it above the realtime
@@ -65,10 +73,9 @@
 
 /* FreeBSD <sys/rtprio.h> and <sys/priority.h> values. */
 #define	RTP_SET			1
+#define	RTP_PRIO_NORMAL		3
 #define	RTP_PRIO_IDLE		4
 #define	RTP_PRIO_MAX		31
-#define	PRI_MIN_TIMESHARE	56
-#define	PRI_MAX_TIMESHARE	223
 
 struct rtprio {
 	u_short	type;
@@ -123,8 +130,13 @@ sched_setscheduler(pid_t id, int policy, const struct sched_param *param)
 		max = RTP_PRIO_MAX;
 		break;
 	case SCHED_OTHER:
-		max = PRI_MAX_TIMESHARE - PRI_MIN_TIMESHARE;
-		break;
+		if (param->sched_priority != 0)
+			return (einval());
+		if ((policy & SCHED_RESET_ON_FORK) != 0)
+			return (__sched_setscheduler(id, policy, param));
+		rtp.type = RTP_PRIO_NORMAL;
+		rtp.prio = 0;
+		return (__rtprio_thread(RTP_SET, id, &rtp));
 	case SCHED_IDLE:
 		if (policy != SCHED_IDLE || param->sched_priority != 0)
 			return (einval());
@@ -158,7 +170,7 @@ sched_rr_get_interval(pid_t id, struct timespec *interval)
 int
 sched_get_priority_max(int policy)
 {
-	if (policy == SCHED_IDLE)
+	if (policy == SCHED_IDLE || policy == SCHED_OTHER)
 		return (0);
 	return (__sched_get_priority_max(policy));
 }
@@ -166,7 +178,7 @@ sched_get_priority_max(int policy)
 int
 sched_get_priority_min(int policy)
 {
-	if (policy == SCHED_IDLE)
+	if (policy == SCHED_IDLE || policy == SCHED_OTHER)
 		return (0);
 	return (__sched_get_priority_min(policy));
 }

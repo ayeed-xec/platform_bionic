@@ -3236,6 +3236,24 @@ TEST(pthread, pthread_attr_setinheritsched__takes_effect_despite_SCHED_RESET_ON_
   ASSERT_EQ(0, pthread_join(t, nullptr));
 }
 
+TEST(pthread, pthread_setschedparam_SCHED_OTHER_needs_no_privilege) {
+  // Any user can set SCHED_OTHER, whose only priority is 0.
+  ASSERT_EQ(0, sched_get_priority_min(SCHED_OTHER));
+  ASSERT_EQ(0, sched_get_priority_max(SCHED_OTHER));
+  sched_param param = { .sched_priority = 0 };
+  ASSERT_EQ(0, sched_setscheduler(0, SCHED_OTHER, &param));
+  ASSERT_EQ(SCHED_OTHER, sched_getscheduler(0));
+  ASSERT_EQ(0, pthread_setschedparam(pthread_self(), SCHED_OTHER, &param));
+  int policy;
+  ASSERT_EQ(0, pthread_getschedparam(pthread_self(), &policy, &param));
+  ASSERT_EQ(SCHED_OTHER, policy);
+  ASSERT_EQ(0, param.sched_priority);
+
+  param.sched_priority = 1;
+  ASSERT_ERRNO_FAILURE(EINVAL, -1, sched_setscheduler(0, SCHED_OTHER, &param));
+  ASSERT_EQ(EINVAL, pthread_setschedparam(pthread_self(), SCHED_OTHER, &param));
+}
+
 extern "C" bool android_run_on_all_threads(bool (*func)(void*), void* arg);
 
 TEST(pthread, run_on_all_threads) {
