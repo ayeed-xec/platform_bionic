@@ -36,3 +36,15 @@ The build makes the system call stubs (`SYSCALLS.FREEBSD.TXT`) and
 `libc/include/bits/freebsd/syscall_numbers.h` from this file. When the fork adds a
 system call, copy its `syscalls.master` here in the same change as the rows of
 `SYSCALLS.FREEBSD.TXT`.
+
+# The FreeBSD kernel headers of the ABI check
+
+`include/sys/` holds copies of the `sys/sys/` headers of the same fork branch that have
+values or structures that a stock FreeBSD 15.1 `/usr/include` does not have:
+`filio.h` (`FIOFREEZE`, `FIOTHAW`), `mdioctl.h` (`md_offset`, `MD_OFFSET`), `mman.h`
+(the fork advice of `madvise()`) and `rtcio.h` (the `rtc(4)` ioctls). The tier-0 build
+compiles `tools/parity/abi_probe.c` with this directory before `/usr/include`, so
+`abi_check.c` compares the bionic-freebsd headers with the kernel that bionic-freebsd
+runs on. When the fork changes one of these headers, or a header that `abi_probe.c`
+reads gets a value that bionic-freebsd uses, copy the header here in the same change as
+the bionic-freebsd header.
