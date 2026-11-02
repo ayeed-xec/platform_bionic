@@ -25,8 +25,9 @@
  * SUCH DAMAGE.
  */
 
-// The credential options of AF_UNIX sockets, capget(2) and capset(2), and
-// inotify.  bionic-freebsd maps each of them to a FreeBSD call.
+// The credential options of AF_UNIX sockets, capget(2) and capset(2), the
+// dumpable attribute of prctl(2), and inotify.  bionic-freebsd maps each of
+// them to a FreeBSD call.
 
 #include <gtest/gtest.h>
 
@@ -36,8 +37,10 @@
 #include <string.h>
 #include <sys/capability.h>
 #include <sys/inotify.h>
+#include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/types.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -261,6 +264,31 @@ TEST(sys_capability, capset_raise) {
   data[CAP_TO_INDEX(CAP_KILL)].permitted = CAP_TO_MASK(CAP_KILL);
   ASSERT_EQ(-1, capset(&header, data));
   ASSERT_ERRNO(EPERM);
+}
+
+TEST(sys_prctl, dumpable) {
+  // Another test of the process may have left the attribute at 0.
+  ASSERT_EQ(0, prctl(PR_SET_DUMPABLE, 1));
+  ASSERT_EQ(1, prctl(PR_GET_DUMPABLE));
+  ASSERT_EQ(0, prctl(PR_SET_DUMPABLE, 0));
+  ASSERT_EQ(0, prctl(PR_GET_DUMPABLE));
+  ASSERT_EQ(0, prctl(PR_SET_DUMPABLE, 1));
+  ASSERT_EQ(1, prctl(PR_GET_DUMPABLE));
+  ASSERT_EQ(-1, prctl(PR_SET_DUMPABLE, 2));
+  ASSERT_ERRNO(EINVAL);
+  ASSERT_EQ(1, prctl(PR_GET_DUMPABLE));
+}
+
+TEST(sys_prctl, dumpable_fork) {
+  ASSERT_EQ(0, prctl(PR_SET_DUMPABLE, 0));
+  pid_t pid = fork();
+  ASSERT_NE(-1, pid);
+  if (pid == 0) _exit(prctl(PR_GET_DUMPABLE) == 0 ? 0 : 1);
+  int status;
+  ASSERT_EQ(pid, TEMP_FAILURE_RETRY(waitpid(pid, &status, 0)));
+  ASSERT_EQ(0, prctl(PR_SET_DUMPABLE, 1));
+  ASSERT_TRUE(WIFEXITED(status));
+  ASSERT_EQ(0, WEXITSTATUS(status));
 }
 
 TEST(sys_inotify, create_event) {
