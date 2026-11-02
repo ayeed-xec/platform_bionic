@@ -277,3 +277,10 @@ struct kinfo_vmentry {
 };
 #define	kve_vn_fsid	kve_type_spec._kve_vn_fsid
 #define	kve_obj		kve_type_spec._kve_obj
+
+/* The record of kern.proc.sigtramp: the bounds of the signal trampoline. */
+struct kinfo_sigtramp {
+	void	*ksigtramp_start;
+	void	*ksigtramp_end;
+	void	*ksigtramp_spare[4];
+};
