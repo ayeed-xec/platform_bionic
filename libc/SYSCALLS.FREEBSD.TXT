@@ -186,6 +186,8 @@ __sched_setscheduler:sched_setscheduler(pid_t, int, const struct sched_param*)  
 __sched_rr_get_interval:sched_rr_get_interval(pid_t, struct timespec*)  arm64  E  sched_rr_get_interval
 __sched_get_priority_max:sched_get_priority_max(int)  arm64  E  sched_get_priority_max
 __sched_get_priority_min:sched_get_priority_min(int)  arm64  E  sched_get_priority_min
+sched_setattr(pid_t, struct sched_attr*, unsigned int)  arm64  E  sched_setattr
+sched_getattr(pid_t, struct sched_attr*, unsigned int, unsigned int)  arm64  E  sched_getattr
 
 # Sockets.
 __socket:socket(int, int, int)                      arm64  E  socket
