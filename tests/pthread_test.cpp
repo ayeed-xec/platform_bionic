@@ -2856,7 +2856,7 @@ static void signal_handler_snprintf() {
   ASSERT_GT(snprintf(buf, sizeof(buf), "/proc/%d/status", getpid()), 0);
 }
 
-[[maybe_unused]] static void SignalHandlerOnAltStack(int signo, siginfo_t*, void*) {
+static void SignalHandlerOnAltStack(int signo, siginfo_t*, void*) {
   ASSERT_EQ(SIGUSR1, signo);
   signal_handler_backtrace();
   signal_handler_logging();
@@ -2864,14 +2864,10 @@ static void signal_handler_snprintf() {
 }
 
 TEST(pthread, big_enough_signal_stack) {
-#if defined(__FreeBSD__)
-  GTEST_SKIP() << "bionic-freebsd: tier 0 has no libunwind";
-#else
   signal_handler_on_altstack_done = false;
   ScopedSignalHandler handler(SIGUSR1, SignalHandlerOnAltStack, SA_SIGINFO | SA_ONSTACK);
   kill(getpid(), SIGUSR1);
   ASSERT_TRUE(signal_handler_on_altstack_done);
-#endif
 }
 
 TEST(pthread, pthread_barrierattr_smoke) {

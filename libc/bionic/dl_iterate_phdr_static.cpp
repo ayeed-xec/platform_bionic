@@ -79,7 +79,12 @@ int dl_iterate_phdr(int (*cb)(struct dl_phdr_info* info, size_t size, void* data
   }
 
   // Try the VDSO if that didn't work.
+#if defined(__FreeBSD__)
+  // FreeBSD gives the vdso as AT_KPRELOAD.  arm64 has none.
+  ElfW(Ehdr)* ehdr_vdso = reinterpret_cast<ElfW(Ehdr)*>(getauxval(AT_KPRELOAD));
+#else
   ElfW(Ehdr)* ehdr_vdso = reinterpret_cast<ElfW(Ehdr)*>(getauxval(AT_SYSINFO_EHDR));
+#endif
   if (ehdr_vdso == nullptr) {
     // There is no VDSO, so there's nowhere left to look.
     return rc;
