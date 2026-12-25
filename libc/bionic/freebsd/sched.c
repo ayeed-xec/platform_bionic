@@ -49,6 +49,16 @@
  * no SCHED_RESET_ON_FORK, so SCHED_OTHER with that flag still goes to
  * sched_setscheduler(2).
  *
+ * A timeshare priority of rtprio_thread(2) runs from PRI_MIN_TIMESHARE
+ * (0) to PRI_MAX_TIMESHARE - PRI_MIN_TIMESHARE, and the kernel adds
+ * PRI_MIN_TIMESHARE to it (kern_resource.c, rtp_to_pri()).  ksched.c
+ * maps SCHED_OTHER priority 0 to that same value,
+ * PRI_MAX_TIMESHARE - PRI_MIN_TIMESHARE, through p4prio_to_tsprio(),
+ * and sched_priority() computes the real timeshare priority at the next
+ * tick.  Priority 0 here would be the highest timeshare priority and
+ * would raise the thread, so sched_setscheduler() passes
+ * PRI_MAX_TIMESHARE - PRI_MIN_TIMESHARE.
+ *
  * The timeshare scheduler computes the priority of a thread that is not
  * realtime itself, and sched_getparam(2) reports it above the realtime
  * range.  Such a priority reads back as 0, as on Linux and in libthr.
@@ -76,6 +86,8 @@
 #define	RTP_PRIO_NORMAL		3
 #define	RTP_PRIO_IDLE		4
 #define	RTP_PRIO_MAX		31
+#define	PRI_MIN_TIMESHARE	56
+#define	PRI_MAX_TIMESHARE	223
 
 struct rtprio {
 	u_short	type;
@@ -135,7 +147,7 @@ sched_setscheduler(pid_t id, int policy, const struct sched_param *param)
 		if ((policy & SCHED_RESET_ON_FORK) != 0)
 			return (__sched_setscheduler(id, policy, param));
 		rtp.type = RTP_PRIO_NORMAL;
-		rtp.prio = 0;
+		rtp.prio = PRI_MAX_TIMESHARE - PRI_MIN_TIMESHARE;
 		return (__rtprio_thread(RTP_SET, id, &rtp));
 	case SCHED_IDLE:
 		if (policy != SCHED_IDLE || param->sched_priority != 0)
