@@ -54,7 +54,8 @@ struct md_ioctl {
 	int		md_fwheads;
 	int		md_fwsectors;
 	char		*md_label;
-	int		md_pad[96];
+	off_t		md_offset;
+	int		md_pad[94];
 };
 
 /** The layout version of struct md_ioctl. */
@@ -69,3 +70,5 @@ struct md_ioctl {
 #define	MD_AUTOUNIT	0x04
 /** md_options: the disk is read-only. */
 #define	MD_READONLY	0x08
+/** md_options: the disk starts at md_offset in the file (vnode only). */
+#define	MD_OFFSET	0x400
