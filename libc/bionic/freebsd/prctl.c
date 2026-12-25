@@ -28,8 +28,7 @@
 /*
  * prctl(2) for bionic-freebsd.  FreeBSD has no prctl(2), so libc emulates
  * each option on native system calls.  The other options fail with EINVAL,
- * as on a Linux kernel that does not have the option.  The startup code
- * uses PR_SET_VMA (names for memory maps), and it ignores the failure.
+ * as on a Linux kernel that does not have the option.
  *
  * PR_SET_NAME	thr_set_name(2) on the calling thread.  The name is cut to
  *		15 bytes, as on Linux.
@@ -37,9 +36,12 @@
  *		pthread_getname_np(3) uses the same code for the other
  *		threads of the process.
  * PR_GET_DUMPABLE, PR_SET_DUMPABLE
- *		procctl(2) PROC_TRACE_STATUS and PROC_TRACE_CTL: on FreeBSD,
- *		this switch controls both core dumps and ptrace(2).  A
- *		set-user-ID process is never dumpable.
+ *		procctl(2) PROC_DUMPABLE_STATUS and PROC_DUMPABLE_CTL on the
+ *		calling process.  The attribute controls both core dumps and
+ *		new ptrace(2) attaches, and a change of credentials resets it.
+ * PR_SET_VMA	PR_SET_VMA_ANON_NAME is mname(2) on the range.  Linux gives
+ *		EINVAL for an address that is not mapped; mname(2) gives
+ *		ENOMEM.
  */
 
 #include <errno.h>
@@ -50,10 +52,10 @@
 
 /* FreeBSD <sys/wait.h> idtype_t and <sys/procctl.h> values. */
 #define	FREEBSD_P_PID			0
-#define	PROC_TRACE_CTL			7
-#define	PROC_TRACE_STATUS		8
-#define	PROC_TRACE_CTL_ENABLE		1
-#define	PROC_TRACE_CTL_DISABLE		2
+#define	PROC_DUMPABLE_CTL		25
+#define	PROC_DUMPABLE_STATUS		26
+#define	PROC_DUMPABLE_ENABLE		1
+#define	PROC_DUMPABLE_DISABLE		2
 
 /* FreeBSD <sys/param.h>: the kernel keeps 19 bytes of a thread name. */
 #define	FREEBSD_MAXCOMLEN		19
@@ -62,6 +64,7 @@
 #define	TASK_COMM_LEN			16
 
 int	__freebsd_get_thread_name(pid_t, char *);
+int	__mname(void *, size_t, const char *);
 int	__procctl(int, id_t, int, void *);
 int	__thr_get_name(long, char *, size_t);
 int	__thr_set_name(long, const char *);
@@ -110,12 +113,9 @@ get_dumpable(void)
 {
 	int status;
 
-	if (issetugid())
-		return (0);
-	if (__procctl(FREEBSD_P_PID, getpid(), PROC_TRACE_STATUS,
-	    &status) != 0)
+	if (__procctl(FREEBSD_P_PID, 0, PROC_DUMPABLE_STATUS, &status) != 0)
 		return (-1);
-	return (status == -1 ? 0 : 1);
+	return (status == PROC_DUMPABLE_ENABLE ? 1 : 0);
 }
 
 static int
@@ -125,26 +125,47 @@ set_dumpable(unsigned long arg)
 
 	switch (arg) {
 	case 0:
-		ctl = PROC_TRACE_CTL_DISABLE;
+		ctl = PROC_DUMPABLE_DISABLE;
 		break;
 	case 1:
-		ctl = PROC_TRACE_CTL_ENABLE;
+		ctl = PROC_DUMPABLE_ENABLE;
 		break;
 	default:
 		errno = EINVAL;
 		return (-1);
 	}
-	return (__procctl(FREEBSD_P_PID, getpid(), PROC_TRACE_CTL, &ctl));
+	return (__procctl(FREEBSD_P_PID, 0, PROC_DUMPABLE_CTL, &ctl));
+}
+
+static int
+set_vma(unsigned long attr, void *addr, size_t len, const char *name)
+{
+
+	if (attr != PR_SET_VMA_ANON_NAME) {
+		errno = EINVAL;
+		return (-1);
+	}
+	if (__mname(addr, len, name) == 0)
+		return (0);
+	if (errno == ENOMEM)
+		errno = EINVAL;
+	return (-1);
 }
 
 int
 prctl(int op, ...)
 {
 	va_list ap;
-	unsigned long arg;
+	unsigned long arg, arg3, arg4, arg5;
 
 	va_start(ap, op);
 	arg = va_arg(ap, unsigned long);
+	arg3 = arg4 = arg5 = 0;
+	if (op == PR_SET_VMA) {
+		arg3 = va_arg(ap, unsigned long);
+		arg4 = va_arg(ap, unsigned long);
+		arg5 = va_arg(ap, unsigned long);
+	}
 	va_end(ap);
 
 	switch (op) {
@@ -156,6 +177,9 @@ prctl(int op, ...)
 		return (get_dumpable());
 	case PR_SET_DUMPABLE:
 		return (set_dumpable(arg));
+	case PR_SET_VMA:
+		return (set_vma(arg, (void *)arg3, (size_t)arg4,
+		    (const char *)arg5));
 	default:
 		errno = EINVAL;
 		return (-1);
