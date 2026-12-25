@@ -96,6 +96,9 @@
 #define	SO_MAX_PACING_RATE	0x1018
 #define	SO_DOMAIN		0x1019
 #define	SO_SPLICE		0x1023
+#define	SO_BINDTODEVICE		0x1024
+/* The Linux packet mark is the socket cookie that ipfw(8) matches. */
+#define	SO_MARK			SO_USER_COOKIE
 
 /* Values of the SO_TS_CLOCK option. */
 #define	SO_TS_REALTIME_MICRO	0

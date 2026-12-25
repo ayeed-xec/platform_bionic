@@ -49,6 +49,17 @@ TEST(sys_xattr, fsetxattr_zerobuf) {
   ASSERT_EQ(0, fgetxattr(tf.fd, "user.foo", buf, sizeof(buf)));
 }
 
+TEST(sys_xattr, fsetxattr_create_replace) {
+  TemporaryFile tf;
+  char buf[10];
+  ASSERT_ERRNO_FAILURE(ENODATA, -1, fsetxattr(tf.fd, "user.foo", "a", 2, XATTR_REPLACE));
+  ASSERT_EQ(0, fsetxattr(tf.fd, "user.foo", "a", 2, XATTR_CREATE));
+  ASSERT_ERRNO_FAILURE(EEXIST, -1, fsetxattr(tf.fd, "user.foo", "b", 2, XATTR_CREATE));
+  ASSERT_EQ(0, fsetxattr(tf.fd, "user.foo", "c", 2, XATTR_REPLACE));
+  ASSERT_EQ(2, fgetxattr(tf.fd, "user.foo", buf, sizeof(buf)));
+  ASSERT_STREQ("c", buf);
+}
+
 TEST(sys_xattr, fsetxattr_toosmallbuf) {
   TemporaryFile tf;
   char buf[10];

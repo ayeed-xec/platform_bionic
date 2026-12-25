@@ -226,3 +226,17 @@ TEST(sys_socket, sendmmsg_error) {
   ASSERT_ERRNO_FAILURE(EBADF, -1, sendmmsg(-1, nullptr, 0, 0));
 #pragma clang diagnostic pop
 }
+
+TEST(sys_socket, so_mark) {
+  int fd = socket(AF_INET, SOCK_DGRAM, 0);
+  ASSERT_NE(-1, fd);
+  unsigned mark = 0x5a5a;
+  int rc = setsockopt(fd, SOL_SOCKET, SO_MARK, &mark, sizeof(mark));
+  if (rc == -1 && errno == EPERM) GTEST_SKIP() << "SO_MARK needs CAP_NET_ADMIN";
+  ASSERT_EQ(0, rc);
+  mark = 0;
+  socklen_t len = sizeof(mark);
+  ASSERT_EQ(0, getsockopt(fd, SOL_SOCKET, SO_MARK, &mark, &len));
+  ASSERT_EQ(0x5a5au, mark);
+  close(fd);
+}
