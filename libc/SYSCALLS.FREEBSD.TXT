@@ -249,3 +249,17 @@ inotify_rm_watch(int, uint32_t)                     arm64  E  inotify_rm_watch
 kldload(const char*)                                arm64  F  -
 kldfind(const char*)                                arm64  F  -
 kldunloadf(int, int)                                arm64  F  -
+
+# MAC labels.  The mac(3) calls are the system calls themselves;
+# freebsd/xattr.c and freebsd/sockopt.c read and set the label of
+# mac_sebsd(4) with them.  mac_get_peer() is in freebsd/sockopt.c.
+mac_get_fd:__mac_get_fd(int, struct mac*)           arm64  F  -
+mac_get_file:__mac_get_file(const char*, struct mac*)  arm64  F  -
+mac_get_link:__mac_get_link(const char*, struct mac*)  arm64  F  -
+mac_get_pid:__mac_get_pid(pid_t, struct mac*)       arm64  F  -
+mac_get_proc:__mac_get_proc(struct mac*)            arm64  F  -
+mac_set_fd:__mac_set_fd(int, struct mac*)           arm64  F  -
+mac_set_file:__mac_set_file(const char*, struct mac*)  arm64  F  -
+mac_set_link:__mac_set_link(const char*, struct mac*)  arm64  F  -
+mac_set_proc:__mac_set_proc(struct mac*)            arm64  F  -
+mac_syscall(const char*, int, void*)                arm64  F  -

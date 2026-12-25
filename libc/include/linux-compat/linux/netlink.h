@@ -46,6 +46,9 @@ struct sockaddr_nl {
 
 #define	SOL_NETLINK		270
 
+/* Options at level SOL_NETLINK. */
+#define	NETLINK_ADD_MEMBERSHIP	1
+
 /* The netlink families.  FreeBSD has NETLINK_ROUTE and NETLINK_GENERIC. */
 #define	NETLINK_ROUTE		0
 #define	NETLINK_AUDIT		9
@@ -116,3 +119,15 @@ struct nlmsgerr {
 	((len) >= NLMSG_HDRLEN && (nlh)->nlmsg_len >= NLMSG_HDRLEN && \
 	    (nlh)->nlmsg_len <= (len))
 #define	NLMSG_PAYLOAD(nlh, len)	((nlh)->nlmsg_len - NLMSG_SPACE(len))
+
+/* An attribute: a header with the length and the type, then the data. */
+struct nlattr {
+	uint16_t	nla_len;
+	uint16_t	nla_type;
+};
+
+#define	NLA_F_NESTED		(1 << 15)
+#define	NLA_F_NET_BYTEORDER	(1 << 14)
+#define	NLA_TYPE_MASK		(~(NLA_F_NESTED | NLA_F_NET_BYTEORDER))
+#define	NLA_ALIGN(len)		NL_ITEM_ALIGN(len)
+#define	NLA_HDRLEN		((int)sizeof(struct nlattr))

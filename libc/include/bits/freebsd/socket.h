@@ -228,13 +228,15 @@
 #define	SCM_MONOTONIC		0x06
 
 /*
- * The credential names of Linux AF_UNIX sockets.  FreeBSD has the same
- * information under other names: setsockopt(), getsockopt() and recvmsg()
- * of bionic-freebsd map these values, and the kernel never sees them.
- * Each value is 0x40000000 or-ed with the Linux value.
+ * The credential names of Linux AF_UNIX sockets, and SO_PEERSEC, the
+ * SELinux context of the peer.  FreeBSD has the same information under
+ * other names: setsockopt(), getsockopt() and recvmsg() of bionic-freebsd
+ * map these values, and the kernel never sees them.  Each value is
+ * 0x40000000 or-ed with the Linux value.
  */
 #define	SO_PASSCRED		0x40000010
 #define	SO_PEERCRED		0x40000011
+#define	SO_PEERSEC		0x4000001f
 #define	SO_PEERGROUPS		0x4000003b
 #define	SCM_CREDENTIALS		0x40000002
 
