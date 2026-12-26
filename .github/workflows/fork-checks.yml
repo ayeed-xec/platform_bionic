@@ -56,20 +56,11 @@ jobs:
         run: |
           curl -fsS -o "$RUNNER_TEMP/checkstyle9.pl" \
               "https://raw.githubusercontent.com/ayeed-xec/freebsd-src/$FREEBSD_SRC/tools/build/checkstyle9.pl"
-          git diff HEAD^1 HEAD -- 'libc/bionic/freebsd/*.[ch]' \
+          git diff --text HEAD^1 HEAD -- 'libc/bionic/freebsd/*.[ch]' \
               'libc/arch-*/freebsd/*.[ch]' 'libc/include/bits/freebsd/*.h' \
               'libc/include/linux-compat/*.h' 'libc/private/*freebsd*.h' \
               > "$RUNNER_TEMP/pr.diff"
-          [ -s "$RUNNER_TEMP/pr.diff" ] || exit 0
-          rc=0
-          perl "$RUNNER_TEMP/checkstyle9.pl" --terse --strict --color=never \
-              --patch "$RUNNER_TEMP/pr.diff" > "$RUNNER_TEMP/style" || rc=$?
-          [ "$rc" -ne 0 ] || exit 0
-          grep '^total: ' "$RUNNER_TEMP/style"
-          # bionic declares a system call stub in the file that calls it, not
-          # in a header, so this one finding is not a fault here.
-          ! grep -E ': (ERROR|WARNING): ' "$RUNNER_TEMP/style" |
-              grep -v 'externs should be avoided in .c files'
+          sh .github/check-style.sh "$RUNNER_TEMP/checkstyle9.pl" "$RUNNER_TEMP/pr.diff"
       - name: Commit messages
         if: always()
         env:
