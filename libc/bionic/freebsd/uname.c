@@ -84,10 +84,22 @@ set_name(int mib1, const char *name, size_t len)
 	return (__sysctl(mib, 2, NULL, NULL, name, len));
 }
 
+/*
+ * Copy one field.  The kernel fills the rest of a field with zeros, so this
+ * also clears the rest of dst.  A longer value is cut.
+ */
+static void
+copy_field(char dst[SYS_NMLN], const char src[XUTSNAMELEN])
+{
+	memcpy(dst, src, SYS_NMLN - 1);
+	dst[SYS_NMLN - 1] = '\0';
+}
+
 int
 uname(struct utsname *buf)
 {
-	struct xutsname xu;
+	/* The kernel fills all of it. */
+	struct xutsname xu __attribute__((uninitialized));
 	size_t len;
 	int mib[2];
 
@@ -96,14 +108,12 @@ uname(struct utsname *buf)
 	len = sizeof(xu);
 	if (__sysctl(mib, 2, &xu, &len, NULL, 0) != 0)
 		return (-1);
-	/* The fields stay zero-filled; a longer value is cut. */
-	memset(buf, 0, sizeof(*buf));
-	strlcpy(buf->sysname, xu.xu_sysname, sizeof(buf->sysname));
-	strlcpy(buf->nodename, xu.xu_nodename, sizeof(buf->nodename));
-	strlcpy(buf->release, xu.xu_release, sizeof(buf->release));
-	strlcpy(buf->version, xu.xu_version, sizeof(buf->version));
-	strlcpy(buf->machine, xu.xu_machine, sizeof(buf->machine));
-	strlcpy(buf->domainname, xu.xu_domainname, sizeof(buf->domainname));
+	copy_field(buf->sysname, xu.xu_sysname);
+	copy_field(buf->nodename, xu.xu_nodename);
+	copy_field(buf->release, xu.xu_release);
+	copy_field(buf->version, xu.xu_version);
+	copy_field(buf->machine, xu.xu_machine);
+	copy_field(buf->domainname, xu.xu_domainname);
 	return (0);
 }
 
