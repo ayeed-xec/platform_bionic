@@ -42,6 +42,8 @@
 
 #pragma once
 
+#include <stdint.h>
+
 #define	SCHED_FIFO		1
 #define	SCHED_NORMAL		2
 #define	SCHED_RR		3
@@ -77,4 +79,15 @@
 #define	CLONE_IO		0x80000000
 
 struct clone_args;
-struct sched_attr;
+struct sched_attr {
+	uint32_t	size;
+	uint32_t	sched_policy;
+	uint64_t	sched_flags;
+	int32_t		sched_nice;
+	uint32_t	sched_priority;
+	uint64_t	sched_runtime;
+	uint64_t	sched_deadline;
+	uint64_t	sched_period;
+	uint32_t	sched_util_min;
+	uint32_t	sched_util_max;
+};

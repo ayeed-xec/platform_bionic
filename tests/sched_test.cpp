@@ -456,22 +456,22 @@ TEST(sched, sched_setaffinity) {
 }
 
 TEST(sched, sched_getattr) {
-#if defined(__BIONIC__) && !defined(__FreeBSD__)
+#if defined(__BIONIC__)
   struct sched_attr sa;
   ASSERT_EQ(0, sched_getattr(getpid(), &sa, sizeof(sa), 0));
 #else
-  GTEST_SKIP() << "no sched_attr functions";
+  GTEST_SKIP() << "our glibc is too old";
 #endif
 }
 
 TEST(sched, sched_setattr_failure) {
-#if defined(__BIONIC__) && !defined(__FreeBSD__)
+#if defined(__BIONIC__)
   // Trivial test of the errno-preserving/returning behavior.
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wnonnull"
   ASSERT_ERRNO_FAILURE(EINVAL, -1, sched_setattr(getpid(), nullptr, 0));
 #pragma clang diagnostic pop
 #else
-  GTEST_SKIP() << "no sched_attr functions";
+  GTEST_SKIP() << "our glibc is too old";
 #endif
 }
