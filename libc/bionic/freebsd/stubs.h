@@ -41,6 +41,7 @@ struct rlimit;
 
 long	__set_errno_from_freebsd(int) __LIBC_HIDDEN__;
 int	__nmount(struct iovec *, unsigned int, int);
+int	__posix_fadvise(int, off_t, off_t, int);
 int	__posix_fallocate(int, off_t, off_t);
 int	__sched_get_priority_max(int);
 int	__sched_get_priority_min(int);

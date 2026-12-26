@@ -83,6 +83,7 @@
 #define	TABDLY		0x00000004
 #define	TAB0		0x00000000
 #define	TAB3		0x00000004
+#define	XTABS		TAB3
 #define	ONOEOT		0x00000008
 #define	OCRNL		0x00000010
 #define	ONOCR		0x00000020

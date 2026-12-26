@@ -26,18 +26,22 @@
  */
 
 /*
- * Heap sort stand-in for qsort(3).  Android takes qsort() from
+ * Heap sort stand-in for qsort(3) and qsort_r(3).  Android takes them from
  * external/llvm-libc, which this build does not have yet.  Heap sort needs
  * no extra memory and stays O(n log n) in the worst case.  Like qsort(),
  * it is not stable.
  */
 
+#define	_GNU_SOURCE	/* qsort_r() of <stdlib.h> */
+
 #include <stdlib.h>
 
 typedef int	(*compar_t)(const void *, const void *);
+typedef int	(*compar_r_t)(const void *, const void *, void *);
 
 static void	swap_elements(char *, char *, size_t);
-static void	sift_down(char *, size_t, size_t, size_t, compar_t);
+static void	sift_down(char *, size_t, size_t, size_t, compar_r_t, void *);
+static int	call_compar(const void *, const void *, void *);
 
 static void
 swap_elements(char *a, char *b, size_t size)
@@ -53,15 +57,18 @@ swap_elements(char *a, char *b, size_t size)
 
 /* Sift the element at root down until its subtree is a heap again. */
 static void
-sift_down(char *base, size_t root, size_t n, size_t size, compar_t compar)
+sift_down(char *base, size_t root, size_t n, size_t size, compar_r_t compar,
+    void *context)
 {
 	size_t child;
 
 	while ((child = 2 * root + 1) < n) {
 		if (child + 1 < n &&
-		    compar(base + child * size, base + (child + 1) * size) < 0)
+		    compar(base + child * size, base + (child + 1) * size,
+		    context) < 0)
 			child++;
-		if (compar(base + root * size, base + child * size) >= 0)
+		if (compar(base + root * size, base + child * size,
+		    context) >= 0)
 			return;
 		swap_elements(base + root * size, base + child * size, size);
 		root = child;
@@ -69,7 +76,7 @@ sift_down(char *base, size_t root, size_t n, size_t size, compar_t compar)
 }
 
 void
-qsort(void *array, size_t n, size_t size, compar_t compar)
+qsort_r(void *array, size_t n, size_t size, compar_r_t compar, void *context)
 {
 	char *base;
 	size_t i;
@@ -78,9 +85,21 @@ qsort(void *array, size_t n, size_t size, compar_t compar)
 		return;
 	base = array;
 	for (i = n / 2; i > 0; i--)
-		sift_down(base, i - 1, n, size, compar);
+		sift_down(base, i - 1, n, size, compar, context);
 	for (i = n - 1; i > 0; i--) {
 		swap_elements(base, base + i * size, size);
-		sift_down(base, 0, i, size, compar);
+		sift_down(base, 0, i, size, compar, context);
 	}
+}
+
+static int
+call_compar(const void *a, const void *b, void *context)
+{
+	return ((*(compar_t *)context)(a, b));
+}
+
+void
+qsort(void *array, size_t n, size_t size, compar_t compar)
+{
+	qsort_r(array, n, size, call_compar, &compar);
 }

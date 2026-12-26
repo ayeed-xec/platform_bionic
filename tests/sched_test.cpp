@@ -30,7 +30,7 @@ static int child_fn_CLONE_VM(void* i_ptr) {
   return 123;
 }
 
-#if defined(__BIONIC__)
+#if defined(__BIONIC__) && !defined(__FreeBSD__)
 static void align_clone3_stack(clone_args& cl_args) {
   // Ensure that both the top and bottom of the child stack are 16-byte
   // aligned.  The `clone3` system call expects that the provided pointer
@@ -91,7 +91,7 @@ TEST(sched, clone_null_child_stack) {
 }
 
 TEST(sched, clone3) {
-#if defined(__BIONIC__)
+#if defined(__BIONIC__) && !defined(__FreeBSD__)
   void* child_stack[1024];
 
   clone_args cl_args = {};
@@ -114,12 +114,12 @@ TEST(sched, clone3) {
 
   ASSERT_EQ(42, i);
 #else
-  GTEST_SKIP() << "glibc does not export a clone3 wrapper";
+  GTEST_SKIP() << "no clone3 wrapper";
 #endif
 }
 
 TEST(sched, clone3_without_fn) {
-#if defined(__BIONIC__)
+#if defined(__BIONIC__) && !defined(__FreeBSD__)
   clone_args cl_args = {.exit_signal = SIGCHLD};
 
   pid_t tid = clone3(&cl_args, sizeof(struct clone_args), nullptr, nullptr);
@@ -132,12 +132,12 @@ TEST(sched, clone3_without_fn) {
     AssertChildExited(tid, 42);
   }
 #else
-  GTEST_SKIP() << "glibc does not export a clone3 wrapper";
+  GTEST_SKIP() << "no clone3 wrapper";
 #endif
 }
 
 TEST(sched, clone3_with_stack) {
-#if defined(__BIONIC__)
+#if defined(__BIONIC__) && !defined(__FreeBSD__)
   void* child_stack[1024];
 
   clone_args cl_args = {};
@@ -152,12 +152,12 @@ TEST(sched, clone3_with_stack) {
   ASSERT_NE(-1, tid);
   AssertChildExited(tid, 130);
 #else
-  GTEST_SKIP() << "glibc does not export a clone3 wrapper";
+  GTEST_SKIP() << "no clone3 wrapper";
 #endif
 }
 
 TEST(sched, clone3_errno) {
-#if defined(__BIONIC__)
+#if defined(__BIONIC__) && !defined(__FreeBSD__)
   clone_args cl_args = {};
   cl_args.flags = CLONE_THREAD;
 
@@ -165,29 +165,29 @@ TEST(sched, clone3_errno) {
   // If CLONE_THREAD is set, CLONE_SIGHAND must be set too.
   ASSERT_ERRNO_FAILURE(EINVAL, -1, clone3(&cl_args, sizeof(struct clone_args), nullptr, nullptr));
 #else
-  GTEST_SKIP() << "glibc does not export a clone3 wrapper";
+  GTEST_SKIP() << "no clone3 wrapper";
 #endif
 }
 
 TEST(sched, clone3_null_child_stack) {
-#if defined(__BIONIC__)
+#if defined(__BIONIC__) && !defined(__FreeBSD__)
   clone_args cl_args = {};
   errno = 0;
   ASSERT_ERRNO_FAILURE(EINVAL, -1,
                        clone3(&cl_args, sizeof(struct clone_args), child_fn_no_CLONE_VM, nullptr));
 #else
-  GTEST_SKIP() << "glibc does not export a clone3 wrapper";
+  GTEST_SKIP() << "no clone3 wrapper";
 #endif
 }
 
 TEST(sched, clone3_vm_without_fn) {
-#if defined(__BIONIC__)
+#if defined(__BIONIC__) && !defined(__FreeBSD__)
   clone_args cl_args = {};
   cl_args.flags = CLONE_VM;
   errno = 0;
   ASSERT_ERRNO_FAILURE(EINVAL, -1, clone3(&cl_args, sizeof(struct clone_args), nullptr, nullptr));
 #else
-  GTEST_SKIP() << "glibc does not export a clone3 wrapper";
+  GTEST_SKIP() << "no clone3 wrapper";
 #endif
 }
 

@@ -24,7 +24,7 @@
 
 #include "utils.h"
 
-#if defined(__BIONIC__)
+#if defined(__BIONIC__) && !defined(__FreeBSD__)
 #define HAVE_STATX
 #elif defined(__GLIBC_PREREQ)
 #if __GLIBC_PREREQ(2, 28)
