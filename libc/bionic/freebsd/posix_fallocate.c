@@ -26,10 +26,10 @@
  */
 
 /*
- * posix_fallocate(2) for bionic-freebsd.  The FreeBSD system call returns
- * the error number as its value, as POSIX says, so the stub does not see
- * it.  Map it to the Android number.  bionic's posix_fallocate() on Linux
- * leaves errno as it was, so this one does too.
+ * posix_fadvise(2) and posix_fallocate(2) for bionic-freebsd.  The FreeBSD
+ * system calls return the error number as their value, as POSIX says, so
+ * the stubs do not see it.  Map it to the Android number.  bionic's
+ * functions on Linux leave errno as it was, so these do too.
  */
 
 #include <errno.h>
@@ -37,12 +37,27 @@
 
 #include "stubs.h"
 
+static int	map_error(int);
+
+int
+posix_fadvise(int fd, off_t offset, off_t len, int advice)
+{
+	return (map_error(__posix_fadvise(fd, offset, len, advice)));
+}
+__strong_alias(posix_fadvise64, posix_fadvise);
+
 int
 posix_fallocate(int fd, off_t offset, off_t len)
 {
-	int error, saved_errno;
+	return (map_error(__posix_fallocate(fd, offset, len)));
+}
+__strong_alias(posix_fallocate64, posix_fallocate);
 
-	error = __posix_fallocate(fd, offset, len);
+static int
+map_error(int error)
+{
+	int saved_errno;
+
 	if (error > 0) {
 		saved_errno = errno;
 		__set_errno_from_freebsd(error);

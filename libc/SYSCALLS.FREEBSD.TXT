@@ -55,6 +55,8 @@ readv(int, const struct iovec*, int)                arm64  E  readv
 writev(int, const struct iovec*, int)               arm64  E  writev
 pread64|pread:pread(int, void*, size_t, off_t)      arm64  N  pread64
 pwrite64|pwrite:pwrite(int, const void*, size_t, off_t)  arm64  N  pwrite64
+preadv|preadv64:preadv(int, const struct iovec*, unsigned int, off_t)  arm64  E  preadv
+pwritev|pwritev64:pwritev(int, const struct iovec*, unsigned int, off_t)  arm64  E  pwritev
 __openat:openat(int, const char*, int, mode_t)      arm64  E  openat
 __close:close(int)                                  arm64  E  close
 lseek|lseek64(int, off_t, int)                      arm64  E  lseek
@@ -116,8 +118,9 @@ sync()                                              arm64  E  sync
 utimensat(int, const char*, const struct timespec*, int)  arm64  E  utimensat
 # On Linux futimens() is utimensat() with no path; FreeBSD has the call.
 futimens(int, const struct timespec*)               arm64  N  utimensat
-# posix_fallocate(2) returns a FreeBSD errno; freebsd/posix_fallocate.c
-# maps it.
+# posix_fadvise(2) and posix_fallocate(2) return a FreeBSD errno;
+# freebsd/posix_fallocate.c maps it.
+__posix_fadvise:posix_fadvise(int, off_t, off_t, int)  arm64  N  fadvise64
 __posix_fallocate:posix_fallocate(int, off_t, off_t)  arm64  N  fallocate
 # freebsd/swap.c maps the flags of swapon() and swapoff().
 __swapon:swapon(const char*)                        arm64  E  swapon
@@ -180,6 +183,7 @@ __thr_set_name:thr_set_name(long, const char*)      arm64  F  -
 __umtx_op|_umtx_op:_umtx_op(void*, int, unsigned long, void*, void*)  arm64  F  -
 __cpuset_getaffinity:cpuset_getaffinity(int, int, id_t, size_t, void*)  arm64  N  sched_getaffinity
 __cpuset_setaffinity:cpuset_setaffinity(int, int, id_t, size_t, const void*)  arm64  N  sched_setaffinity
+sched_getcpu()                                      arm64  N  getcpu
 sched_yield()                                       arm64  E  sched_yield
 __rtprio_thread:rtprio_thread(int, pid_t, struct rtprio*)  arm64  F  -
 __sched_getscheduler:sched_getscheduler(pid_t)      arm64  E  sched_getscheduler

@@ -36,12 +36,14 @@
 #pragma once
 
 #if defined(__aarch64__)
+#define	HWCAP_FP		(1 << 0)
 #define	HWCAP_ASIMD		(1 << 1)
 #define	HWCAP_PMULL		(1 << 4)
 #define	HWCAP_CRC32		(1 << 7)
 #define	HWCAP_CPUID		(1 << 11)
 #define	HWCAP_PACA		(1 << 30)
 
+#define	HWCAP2_SVE2		(1 << 1)
 #define	HWCAP2_BTI		(1 << 17)
 #define	HWCAP2_MTE		(1 << 18)
 #define	HWCAP2_SME		(1 << 23)
