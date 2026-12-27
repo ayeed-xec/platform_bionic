@@ -31,15 +31,21 @@
 #include "private/ErrnoRestorer.h"
 
 extern "C" int __clock_nanosleep(clockid_t, int, const timespec*, timespec*);
+#if defined(__FreeBSD__)
+extern "C" __LIBC_HIDDEN__ long __set_errno_from_freebsd(int);
+#endif
 
 int clock_nanosleep(clockid_t clock_id, int flags, const timespec* in, timespec* out) {
   if (clock_id == CLOCK_THREAD_CPUTIME_ID) return EINVAL;
 #if defined(__FreeBSD__)
   // FreeBSD returns at once for a negative tv_sec; Linux gives EINVAL.
   if (in != nullptr && in->tv_sec < 0) return EINVAL;
-  // The FreeBSD system call returns the error number, as POSIX
-  // clock_nanosleep() does, and leaves errno alone.
-  return __clock_nanosleep(clock_id, flags, in, out);
+  // The system call returns the FreeBSD error number and leaves errno alone.
+  int error = __clock_nanosleep(clock_id, flags, in, out);
+  if (error == 0) return 0;
+  ErrnoRestorer errno_restorer;
+  __set_errno_from_freebsd(error);
+  return errno;
 #else
   ErrnoRestorer errno_restorer;
   return (__clock_nanosleep(clock_id, flags, in, out) == 0) ? 0 : errno;

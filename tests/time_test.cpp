@@ -1183,6 +1183,18 @@ TEST(time, clock_nanosleep_thread_cputime_id) {
   ASSERT_EQ(EINVAL, clock_nanosleep(CLOCK_THREAD_CPUTIME_ID, 0, &in, nullptr));
 }
 
+TEST(time, clock_nanosleep_unsupported_clock) {
+#if defined(__FreeBSD__)
+  // FreeBSD cannot sleep on this clock.  Its error number for that is not the Android one.
+  timespec ts = {.tv_nsec = 1};
+  errno = 0;
+  ASSERT_EQ(ENOTSUP, clock_nanosleep(CLOCK_PROCESS_CPUTIME_ID, 0, &ts, nullptr));
+  ASSERT_ERRNO(0);
+#else
+  GTEST_SKIP() << "the kernel supports CLOCK_PROCESS_CPUTIME_ID";
+#endif
+}
+
 TEST(time, clock_nanosleep) {
   auto t0 = std::chrono::steady_clock::now();
   const timespec ts = {.tv_nsec = 5000000};
