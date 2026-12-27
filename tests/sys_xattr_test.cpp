@@ -139,3 +139,10 @@ TEST(sys_xattr, flistattr_invalid_fd) {
   char buf[65536];  // 64kB is max possible xattr list size. See "man 7 xattr".
   ASSERT_ERRNO_FAILURE(EBADF, -1, flistxattr(-1, buf, sizeof(buf)));
 }
+
+TEST(sys_xattr, at_fdcwd_is_no_fd) {
+  char buf[16];
+  ASSERT_ERRNO_FAILURE(EBADF, -1, fgetxattr(AT_FDCWD, "user.foo", buf, sizeof(buf)));
+  ASSERT_ERRNO_FAILURE(EBADF, -1, fsetxattr(AT_FDCWD, "user.foo", "bar", 4, 0));
+  ASSERT_ERRNO_FAILURE(EBADF, -1, flistxattr(AT_FDCWD, buf, sizeof(buf)));
+}
