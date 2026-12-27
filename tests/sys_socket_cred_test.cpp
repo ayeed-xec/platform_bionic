@@ -243,6 +243,10 @@ TEST(sys_capability, capget_capset) {
   ASSERT_EQ(0, capset(&header, data));
   // A null data pointer only checks the version.
   ASSERT_EQ(0, capget(&header, nullptr));
+  // The id of the calling thread also names the caller.
+  header.pid = gettid();
+  ASSERT_EQ(0, capget(&header, data));
+  ASSERT_EQ(0, capset(&header, data));
 }
 
 TEST(sys_capability, capget_bad_version) {
