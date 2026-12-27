@@ -26,7 +26,7 @@
  */
 
 /*
- * The ICMP header of Linux, for <linux/icmp.h>, with the echo fields that
+ * The ICMP header of Linux, for <linux/icmp.h>, with the fields that
  * Android code uses.  The layout is the wire format of RFC 792, which is the
  * same on FreeBSD (struct icmp of <netinet/ip_icmp.h>).
  */
@@ -44,5 +44,10 @@ struct icmphdr {
 			uint16_t	id;
 			uint16_t	sequence;
 		} echo;
+		uint32_t	gateway;	/* redirect */
+		struct {
+			uint16_t	unused;
+			uint16_t	mtu;	/* RFC 1191 */
+		} frag;
 	} un;
 };

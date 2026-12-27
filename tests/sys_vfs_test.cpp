@@ -25,7 +25,9 @@
 
 #include <string>
 
+#if !defined(__FreeBSD__)
 #include <meminfo/kernel_page_size.h>
+#endif
 #include "utils.h"
 
 template <typename StatFsT> void Check(StatFsT& sb) {
@@ -35,7 +37,11 @@ template <typename StatFsT> void Check(StatFsT& sb) {
   // same as the userspace page size.
   // For more info:
   // https://source.android.com/docs/core/architecture/16kb-page-size/getting-started-cf-x86-64-pgagnostic
+#if defined(__FreeBSD__)
+  EXPECT_EQ(getpagesize(), static_cast<int>(sb.f_bsize));
+#else
   EXPECT_EQ(::android::meminfo::kernel_page_size(), static_cast<int>(sb.f_bsize));
+#endif
   EXPECT_EQ(0U, sb.f_bfree);
   EXPECT_EQ(0U, sb.f_ffree);
   EXPECT_EQ(255, static_cast<int>(sb.f_namelen));

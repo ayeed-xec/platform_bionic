@@ -120,7 +120,9 @@ TEST(sys_time, lutimes_EINVAL) {
 }
 
 // Musl doesn't define __NR_gettimeofday on 32-bit architectures.
-#if !defined(__NR_gettimeofday)
+#if defined(__FreeBSD__)
+#define __NR_gettimeofday SYS_gettimeofday
+#elif !defined(__NR_gettimeofday)
 #define __NR_gettimeofday __NR_gettimeofday_time32
 #endif
 
