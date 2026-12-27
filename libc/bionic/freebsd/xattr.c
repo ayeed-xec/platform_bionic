@@ -41,8 +41,9 @@
  *
  * extattr_list_at(2) gives "system.<name>" for a name of the system name
  * space; the list calls remove "system." from a name that then has one of
- * the three prefixes.  The size query can be 7 bytes larger for each such
- * name than the list.
+ * the three prefixes.  They leave out the other system names, for example
+ * the "posix1e.acl_access" of an ACL, because no Linux name reaches them.
+ * The size query counts the text that is not in the list.
  */
 
 #include <sys/types.h>
@@ -130,7 +131,7 @@ xattr_set(int fd, const char *path, int flag, const char *name,
 
 /*
  * Remove "system." in place from each name that has a Linux system prefix
- * after it.
+ * after it, and remove the other system names.
  */
 static ssize_t
 xattr_list(int fd, const char *path, int flag, char *list, size_t size)
@@ -148,9 +149,11 @@ xattr_list(int fd, const char *path, int flag, char *list, size_t size)
 	for (in = list; in < end; in += n) {
 		n = strnlen(in, end - in) + 1;
 		name = in;
-		if (strncmp(in, sys, sizeof(sys) - 1) == 0 &&
-		    xattr_system_name(in + sizeof(sys) - 1))
+		if (strncmp(in, sys, sizeof(sys) - 1) == 0) {
 			name += sizeof(sys) - 1;
+			if (!xattr_system_name(name))
+				continue;
+		}
 		memmove(out, name, in + n - name);
 		out += in + n - name;
 	}
@@ -173,6 +176,10 @@ lgetxattr(const char *path, const char *name, void *value, size_t size)
 ssize_t
 fgetxattr(int fd, const char *name, void *value, size_t size)
 {
+	if (fd < 0) {
+		errno = EBADF;
+		return (-1);
+	}
 	return (xattr_get(fd, "", AT_EMPTY_PATH, name, value, size));
 }
 
@@ -195,6 +202,10 @@ int
 fsetxattr(int fd, const char *name, const void *value, size_t size,
     int flags)
 {
+	if (fd < 0) {
+		errno = EBADF;
+		return (-1);
+	}
 	return (xattr_set(fd, "", AT_EMPTY_PATH, name, value, size, flags));
 }
 
@@ -246,5 +257,9 @@ llistxattr(const char *path, char *list, size_t size)
 ssize_t
 flistxattr(int fd, char *list, size_t size)
 {
+	if (fd < 0) {
+		errno = EBADF;
+		return (-1);
+	}
 	return (xattr_list(fd, "", AT_EMPTY_PATH, list, size));
 }
