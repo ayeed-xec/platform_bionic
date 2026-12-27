@@ -32,9 +32,8 @@
  * bionic-freebsd.
  *
  * The FreeBSD system calls take a thread id, as on Linux, and
- * sched_setscheduler(2) takes SCHED_RESET_ON_FORK.
- * A negative id gives EINVAL, as on Linux; FreeBSD gives
- * ESRCH.
+ * sched_setscheduler(2) takes SCHED_RESET_ON_FORK.  A negative id gives
+ * EINVAL, as on Linux; FreeBSD gives ESRCH.
  *
  * Linux checks the policy and the priority before the privilege, FreeBSD
  * after it, so sched_setscheduler() checks them first.  The priority
@@ -46,8 +45,8 @@
  * user set it, but FreeBSD's sched_setscheduler(2) wants a privilege for
  * it when SCHED_RESET_ON_FORK is not there.  rtprio_thread(2) wants none
  * for the timeshare class, so sched_other() uses it for such a user.  It
- * takes only a thread id, so the process id of another process then gives
- * EPERM.
+ * takes only a thread id, so a process id needs the kern.proc.pid sysctl,
+ * which gives the first thread of the process.
  *
  * A timeshare priority of rtprio_thread(2) runs from PRI_MIN_TIMESHARE
  * (0) to PRI_MAX_TIMESHARE - PRI_MIN_TIMESHARE, and the kernel adds
@@ -74,12 +73,11 @@
  */
 
 #include <sys/types.h>
+#include <sys/sysctl.h>
 
 #include <errno.h>
-#include <pthread.h>
 #include <sched.h>
 #include <time.h>
-#include <unistd.h>
 
 #include "stubs.h"
 
@@ -102,8 +100,6 @@ int	__sched_getscheduler(pid_t);
 int	__sched_rr_get_interval(pid_t, struct timespec *);
 int	__sched_setparam(pid_t, const struct sched_param *);
 int	__sched_setscheduler(pid_t, int, const struct sched_param *);
-
-extern void	*__main_thread;
 
 static int	sched_other(pid_t);
 
@@ -175,8 +171,10 @@ sched_setscheduler(pid_t id, int policy, const struct sched_param *param)
 static int
 sched_other(pid_t id)
 {
+	struct kinfo_proc kp;
 	struct rtprio rtp;
-	int policy;
+	size_t len;
+	int mib[4], policy;
 
 	policy = __sched_getscheduler(id);
 	if (policy == -1)
@@ -188,14 +186,18 @@ sched_other(pid_t id)
 	}
 	rtp.type = RTP_PRIO_NORMAL;
 	rtp.prio = PRI_MAX_TIMESHARE - PRI_MIN_TIMESHARE;
-	/* The process id is the main thread, as on Linux. */
-	if (id == getpid())
-		id = pthread_gettid_np((pthread_t)__main_thread);
 	if (__rtprio_thread(RTP_SET, id, &rtp) == 0)
 		return (0);
-	if (errno == ESRCH)
-		errno = EPERM;
-	return (-1);
+	if (errno != ESRCH)
+		return (-1);
+	mib[0] = CTL_KERN;
+	mib[1] = KERN_PROC;
+	mib[2] = KERN_PROC_PID;
+	mib[3] = id;
+	len = sizeof(kp);
+	if (sysctl(mib, 4, &kp, &len, NULL, 0) != 0)
+		return (-1);
+	return (__rtprio_thread(RTP_SET, kp.ki_tid, &rtp));
 }
 
 int

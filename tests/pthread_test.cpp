@@ -3253,6 +3253,18 @@ TEST(pthread, pthread_setschedparam_SCHED_OTHER_needs_no_privilege) {
   // A process id and a thread id are both good.
   ASSERT_EQ(0, sched_setscheduler(getpid(), SCHED_OTHER, &param));
   ASSERT_EQ(0, sched_setscheduler(gettid(), SCHED_OTHER, &param));
+  std::thread([&] { ASSERT_EQ(0, sched_setscheduler(getpid(), SCHED_OTHER, &param)); }).join();
+
+  // So is the process id of a child.
+  pid_t pid = fork();
+  ASSERT_NE(-1, pid) << strerror(errno);
+  if (pid == 0) {
+    pause();
+    _exit(0);
+  }
+  EXPECT_EQ(0, sched_setscheduler(pid, SCHED_OTHER, &param)) << strerror(errno);
+  ASSERT_EQ(0, kill(pid, SIGKILL));
+  AssertChildExited(pid, -SIGKILL);
 
   param.sched_priority = 1;
   ASSERT_ERRNO_FAILURE(EINVAL, -1, sched_setscheduler(0, SCHED_OTHER, &param));
