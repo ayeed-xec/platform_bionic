@@ -28,7 +28,10 @@
 /*
  * capget(2), capset(2) and the capability options of prctl(2) for
  * bionic-freebsd.  With mac_privsets(4), each call is one mac_syscall(2)
- * call with the sets in another format.
+ * call with the sets in another format.  FreeBSD keeps one set of
+ * credentials for a process, so a change is for all its threads, and not
+ * for the calling thread only as on Linux.
+ *
  * Without the module, FreeBSD has no capability sets: a process with
  * effective uid 0 has all the privileges, and another process has none.
  * capget() then gives that state, capset() accepts only the requests that
@@ -40,6 +43,7 @@
 #include <sys/prctl.h>
 
 #include <errno.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 #include <unistd.h>
@@ -73,6 +77,13 @@ struct privsets_args {
 
 int	__freebsd_prctl_cap(int, unsigned long, unsigned long);
 int	__mac_syscall(const char *, int, void *);
+
+/* A pid is the process or, as on Linux, the calling thread. */
+static bool
+is_self(pid_t pid)
+{
+	return (pid == 0 || pid == getpid() || pid == gettid());
+}
 
 /* One call of the policy; ENOSYS when the module is not loaded. */
 static int
@@ -140,11 +151,11 @@ capget(cap_user_header_t hdr, cap_user_data_t data)
 	if (data == NULL)
 		return (0);
 	memset(&pa, 0, sizeof(pa));
-	pa.pa_pid = hdr->pid;
+	pa.pa_pid = is_self(hdr->pid) ? 0 : hdr->pid;
 	if (privsets_call(PRIVSETS_GET, &pa) != 0) {
 		if (errno != ENOSYS)
 			return (-1);
-		if (hdr->pid != 0 && hdr->pid != getpid()) {
+		if (!is_self(hdr->pid)) {
 			errno = EPERM;
 			return (-1);
 		}
@@ -172,7 +183,7 @@ capset(cap_user_header_t hdr, const cap_user_data_t data)
 		errno = EFAULT;
 		return (-1);
 	}
-	if (hdr->pid != 0 && hdr->pid != getpid()) {
+	if (!is_self(hdr->pid)) {
 		errno = EPERM;
 		return (-1);
 	}
@@ -248,7 +259,7 @@ cap_ambient(unsigned long op, unsigned long cap)
 	struct privsets_args pa;
 	uint64_t bit;
 
-	if (op != PR_CAP_AMBIENT_CLEAR_ALL && cap > PRIVSETS_CAP_LAST) {
+	if (cap > (op == PR_CAP_AMBIENT_CLEAR_ALL ? 0 : PRIVSETS_CAP_LAST)) {
 		errno = EINVAL;
 		return (-1);
 	}

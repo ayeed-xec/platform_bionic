@@ -97,7 +97,10 @@
 #define	SO_DOMAIN		0x1019
 #define	SO_SPLICE		0x1023
 #define	SO_BINDTODEVICE		0x1024
-/* The Linux packet mark is the socket cookie that ipfw(8) matches. */
+/*
+ * The Linux packet mark is the socket cookie that ipfw(8) matches.  FreeBSD
+ * lets each process set it, so a rule must not trust it as a privilege.
+ */
 #define	SO_MARK			SO_USER_COOKIE
 
 /* Values of the SO_TS_CLOCK option. */
