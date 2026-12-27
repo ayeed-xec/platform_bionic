@@ -40,6 +40,11 @@
  *		procctl(2) PROC_TRACE_STATUS and PROC_TRACE_CTL: on FreeBSD,
  *		this switch controls both core dumps and ptrace(2).  A
  *		set-user-ID process is never dumpable.
+ * PR_CAPBSET_READ, PR_CAPBSET_DROP, PR_CAP_AMBIENT, PR_GET_SECUREBITS,
+ * PR_SET_SECUREBITS, PR_GET_KEEPCAPS, PR_SET_KEEPCAPS
+ *		mac_privsets(4) through mac_syscall(2).  A change of the
+ *		ambient set or of the keep-capabilities bit reads the sets
+ *		first (two calls).  Without the module: EINVAL.
  */
 
 #include <errno.h>
@@ -65,6 +70,7 @@ int	__freebsd_get_thread_name(pid_t, char *);
 int	__procctl(int, id_t, int, void *);
 int	__thr_get_name(long, char *, size_t);
 int	__thr_set_name(long, const char *);
+int	__freebsd_prctl_cap(int, unsigned long, unsigned long);
 
 /*
  * Copy the name of thread tid of this process to buf, which has room for
@@ -141,10 +147,11 @@ int
 prctl(int op, ...)
 {
 	va_list ap;
-	unsigned long arg;
+	unsigned long arg, arg3;
 
 	va_start(ap, op);
 	arg = va_arg(ap, unsigned long);
+	arg3 = va_arg(ap, unsigned long);
 	va_end(ap);
 
 	switch (op) {
@@ -156,6 +163,14 @@ prctl(int op, ...)
 		return (get_dumpable());
 	case PR_SET_DUMPABLE:
 		return (set_dumpable(arg));
+	case PR_CAPBSET_READ:
+	case PR_CAPBSET_DROP:
+	case PR_CAP_AMBIENT:
+	case PR_GET_SECUREBITS:
+	case PR_SET_SECUREBITS:
+	case PR_GET_KEEPCAPS:
+	case PR_SET_KEEPCAPS:
+		return (__freebsd_prctl_cap(op, arg, arg3));
 	default:
 		errno = EINVAL;
 		return (-1);
