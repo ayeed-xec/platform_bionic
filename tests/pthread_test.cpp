@@ -35,6 +35,7 @@
 
 #include <atomic>
 #include <future>
+#include <thread>
 #include <vector>
 
 #include <android-base/macros.h>
@@ -3234,6 +3235,55 @@ TEST(pthread, pthread_attr_setinheritsched__takes_effect_despite_SCHED_RESET_ON_
   ASSERT_EQ(SCHED_FIFO  | SCHED_RESET_ON_FORK, actual_policy);
   spin_helper.UnSpin();
   ASSERT_EQ(0, pthread_join(t, nullptr));
+}
+
+TEST(pthread, pthread_setschedparam_SCHED_OTHER_needs_no_privilege) {
+  // Any user can set SCHED_OTHER, whose only priority is 0.
+  ASSERT_EQ(0, sched_get_priority_min(SCHED_OTHER));
+  ASSERT_EQ(0, sched_get_priority_max(SCHED_OTHER));
+  sched_param param = { .sched_priority = 0 };
+  ASSERT_EQ(0, sched_setscheduler(0, SCHED_OTHER, &param));
+  ASSERT_EQ(SCHED_OTHER, sched_getscheduler(0));
+  ASSERT_EQ(0, pthread_setschedparam(pthread_self(), SCHED_OTHER, &param));
+  int policy;
+  ASSERT_EQ(0, pthread_getschedparam(pthread_self(), &policy, &param));
+  ASSERT_EQ(SCHED_OTHER, policy);
+  ASSERT_EQ(0, param.sched_priority);
+
+  // A process id and a thread id are both good.
+  ASSERT_EQ(0, sched_setscheduler(getpid(), SCHED_OTHER, &param));
+  ASSERT_EQ(0, sched_setscheduler(gettid(), SCHED_OTHER, &param));
+  std::thread([&] { ASSERT_EQ(0, sched_setscheduler(getpid(), SCHED_OTHER, &param)); }).join();
+
+  // So is the process id of a child.
+  pid_t pid = fork();
+  ASSERT_NE(-1, pid) << strerror(errno);
+  if (pid == 0) {
+    pause();
+    _exit(0);
+  }
+  EXPECT_EQ(0, sched_setscheduler(pid, SCHED_OTHER, &param)) << strerror(errno);
+  ASSERT_EQ(0, kill(pid, SIGKILL));
+  AssertChildExited(pid, -SIGKILL);
+
+  param.sched_priority = 1;
+  ASSERT_ERRNO_FAILURE(EINVAL, -1, sched_setscheduler(0, SCHED_OTHER, &param));
+  ASSERT_EQ(EINVAL, pthread_setschedparam(pthread_self(), SCHED_OTHER, &param));
+}
+
+TEST(pthread, sched_setscheduler_clears_SCHED_RESET_ON_FORK) {
+  // Do this in a thread, because an unprivileged user cannot clear the flag again.
+  std::thread([] {
+    sched_param param = {};
+    ASSERT_EQ(0, sched_setscheduler(0, SCHED_OTHER | SCHED_RESET_ON_FORK, &param));
+    ASSERT_EQ(SCHED_OTHER | SCHED_RESET_ON_FORK, sched_getscheduler(0));
+    if (sched_setscheduler(0, SCHED_OTHER, &param) == 0) {
+      ASSERT_EQ(SCHED_OTHER, sched_getscheduler(0));
+    } else {
+      ASSERT_ERRNO(EPERM);
+      ASSERT_EQ(SCHED_OTHER | SCHED_RESET_ON_FORK, sched_getscheduler(0));
+    }
+  }).join();
 }
 
 extern "C" bool android_run_on_all_threads(bool (*func)(void*), void* arg);
