@@ -34,8 +34,15 @@
 
 #include "private/ScopedFd.h"
 
+#if defined(__FreeBSD__)
+// /dev/urandom is a symbolic link to this device, and O_NOFOLLOW refuses a link.
+#define URANDOM_PATH "/dev/random"
+#else
+#define URANDOM_PATH "/dev/urandom"
+#endif
+
 static int getentropy_urandom(void* buffer, size_t buffer_size, int saved_errno) {
-  ScopedFd fd(TEMP_FAILURE_RETRY(open("/dev/urandom", O_RDONLY | O_NOFOLLOW | O_CLOEXEC, 0)));
+  ScopedFd fd(TEMP_FAILURE_RETRY(open(URANDOM_PATH, O_RDONLY | O_NOFOLLOW | O_CLOEXEC, 0)));
   if (fd.get() == -1) return -1;
 
   size_t collected = 0;
