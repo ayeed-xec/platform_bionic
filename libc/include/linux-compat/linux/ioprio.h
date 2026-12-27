@@ -45,6 +45,7 @@
 #define	IOPRIO_PRIO_MASK	((1 << IOPRIO_CLASS_SHIFT) - 1)
 #define	IOPRIO_NR_LEVELS	8
 
-#define	IOPRIO_PRIO_VALUE(class, data)	(((class) << IOPRIO_CLASS_SHIFT) | (data))
+#define	IOPRIO_PRIO_VALUE(class, data)					\
+	(((class) << IOPRIO_CLASS_SHIFT) | (data))
 #define	IOPRIO_PRIO_CLASS(ioprio)	((ioprio) >> IOPRIO_CLASS_SHIFT)
 #define	IOPRIO_PRIO_DATA(ioprio)	((ioprio) & IOPRIO_PRIO_MASK)
