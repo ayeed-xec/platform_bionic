@@ -17,7 +17,11 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/un.h>
+#include <unistd.h>
 
 #include <android-base/file.h>
 #include <gtest/gtest.h>
@@ -109,6 +113,50 @@ TEST(sys_stat, mkfifo) {
     // SELinux policy forbids us from creating FIFOs. http://b/17646702.
     GTEST_SKIP() << "SELinux policy forbids non-root from creating FIFOs";
   }
+}
+
+TEST(sys_stat, mknodat_S_IFREG_S_IFSOCK) {
+  TemporaryDir td;
+  std::string reg = std::string(td.path) + "/reg";
+  std::string zero = std::string(td.path) + "/zero";
+  std::string sock = std::string(td.path) + "/sock";
+  mode_t mask = umask(022);
+
+  // A dev value is ignored for a regular file.
+  ASSERT_EQ(0, mknodat(AT_FDCWD, reg.c_str(), S_IFREG | 0666, 1));
+  struct stat sb;
+  ASSERT_EQ(0, stat(reg.c_str(), &sb));
+  ASSERT_TRUE(S_ISREG(sb.st_mode));
+  ASSERT_EQ(0644U, sb.st_mode & 07777);
+  ASSERT_EQ(0, sb.st_size);
+  // A mode without a type is a regular file.
+  ASSERT_EQ(0, mknodat(AT_FDCWD, zero.c_str(), 0644, 0));
+  ASSERT_EQ(0, stat(zero.c_str(), &sb));
+  ASSERT_TRUE(S_ISREG(sb.st_mode));
+
+  ASSERT_EQ(0, mknodat(AT_FDCWD, sock.c_str(), S_IFSOCK | 0666, 0));
+  ASSERT_EQ(0, lstat(sock.c_str(), &sb));
+  ASSERT_TRUE(S_ISSOCK(sb.st_mode));
+  int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+  ASSERT_NE(-1, fd);
+  sockaddr_un addr = {.sun_family = AF_UNIX};
+  strlcpy(addr.sun_path, sock.c_str(), sizeof(addr.sun_path));
+  errno = 0;
+  ASSERT_EQ(-1, connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)));
+  ASSERT_ERRNO(ECONNREFUSED);
+  close(fd);
+
+  errno = 0;
+  ASSERT_EQ(-1, mknodat(AT_FDCWD, reg.c_str(), S_IFREG | 0666, 0));
+  ASSERT_ERRNO(EEXIST);
+  errno = 0;
+  ASSERT_EQ(-1, mknodat(AT_FDCWD, sock.c_str(), S_IFSOCK | 0666, 0));
+  ASSERT_ERRNO(EEXIST);
+
+  umask(mask);
+  unlink(reg.c_str());
+  unlink(zero.c_str());
+  unlink(sock.c_str());
 }
 
 TEST(sys_stat, stat64_lstat64_fstat64) {
