@@ -266,6 +266,48 @@ TEST(sys_mman, madvise_MADV_WIPEONFORK) {
   ASSERT_EQ(0, munmap(map, pagesize));
 }
 
+TEST(sys_mman, madvise_MADV_WIPEONFORK_shared) {
+  size_t pagesize = sysconf(_SC_PAGESIZE);
+  void* map = mmap(nullptr, pagesize, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+  ASSERT_NE(MAP_FAILED, map);
+  errno = 0;
+  ASSERT_EQ(-1, madvise(map, pagesize, MADV_WIPEONFORK));
+  ASSERT_ERRNO(EINVAL);
+  ASSERT_EQ(0, munmap(map, pagesize));
+
+  TemporaryFile tf;
+  ASSERT_EQ(0, ftruncate(tf.fd, pagesize));
+  map = mmap(nullptr, pagesize, PROT_READ | PROT_WRITE, MAP_PRIVATE, tf.fd, 0);
+  ASSERT_NE(MAP_FAILED, map);
+  errno = 0;
+  ASSERT_EQ(-1, madvise(map, pagesize, MADV_WIPEONFORK));
+  ASSERT_ERRNO(EINVAL);
+  ASSERT_EQ(0, munmap(map, pagesize));
+}
+
+TEST(sys_mman, madvise_MADV_DOFORK_shared) {
+  size_t pagesize = sysconf(_SC_PAGESIZE);
+  void* map = mmap(nullptr, pagesize, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+  ASSERT_NE(MAP_FAILED, map);
+  unsigned char* page = static_cast<unsigned char*>(map);
+  page[0] = 1;
+
+  ASSERT_EQ(0, madvise(map, pagesize, MADV_DONTFORK));
+  ASSERT_EQ(0, madvise(map, pagesize, MADV_DOFORK));
+  ASSERT_EQ(0, madvise(map, pagesize, MADV_KEEPONFORK));
+  // The child still shares the page: its write reaches the parent.
+  pid_t pid = fork();
+  ASSERT_NE(-1, pid);
+  if (pid == 0) {
+    page[0] = 2;
+    _exit(0);
+  }
+  AssertChildExited(pid, 0);
+  ASSERT_EQ(2, page[0]);
+
+  ASSERT_EQ(0, munmap(map, pagesize));
+}
+
 TEST(sys_mman, mremap) {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wnonnull"
