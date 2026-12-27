@@ -3422,12 +3422,13 @@
 		    int flags
 		);
 	}
-603	AUE_NULL	STD|CAPENABLED {
+; The system calls of sys/kern/extra_sysent.c.
+1000	AUE_FSYNC	STD|CAPENABLED {
 		int syncfs(
 		    int fd
 		);
 	}
-604	AUE_NULL	STD|CAPENABLED {
+1001	AUE_THR_KILL2	STD|CAPENABLED {
 		int thr_sigqueueinfo(
 		    pid_t pid,
 		    long id,
@@ -3435,14 +3436,14 @@
 		    _In_ _Contains_long_ptr_ const struct __siginfo *info
 		);
 	}
-605	AUE_NULL	STD|CAPENABLED {
+1002	AUE_NULL	STD|CAPENABLED {
 		int thr_get_name(
 		    long id,
 		    _Out_writes_z_(len) char *name,
 		    size_t len
 		);
 	}
-606	AUE_NULL	STD|CAPENABLED {
+1003	AUE_NULL	STD|CAPENABLED {
 		void *mremap(
 		    _In_ void *old_address,
 		    size_t old_size,
@@ -3451,21 +3452,20 @@
 		    _In_opt_ void *new_address
 		);
 	}
-607	AUE_RFORK	STD|CAPENABLED {
+1004	AUE_RFORK	STD|CAPENABLED {
 		pid_t rfork_ids(
 		    int flags,
 		    _Out_ struct rfork_ids *ids
 		);
 	}
-608	AUE_NULL	STD|CAPENABLED {
+1005	AUE_NULL	STD|CAPENABLED {
 		int mname(
 		    _In_ void *addr,
 		    size_t len,
 		    _In_opt_z_ const char *name
 		);
 	}
-609	AUE_NULL	RESERVED
-610	AUE_NULL	STD|CAPENABLED {
+1006	AUE_KEVENT	STD|CAPENABLED {
 		int epoll_ctl(
 		    int epfd,
 		    int op,
@@ -3473,7 +3473,7 @@
 		    _In_opt_ struct epoll_event *event
 		);
 	}
-611	AUE_NULL	STD|CAPENABLED {
+1007	AUE_KEVENT	STD|CAPENABLED {
 		int epoll_pwait2(
 		    int epfd,
 		    _Out_writes_(maxevents) struct epoll_event *events,
@@ -3482,7 +3482,7 @@
 		    _In_opt_ const sigset_t *sigmask
 		);
 	}
-612	AUE_EXTATTR_GET_FD	STD|CAPENABLED {
+1008	AUE_EXTATTR_GET_FILE	STD|CAPENABLED {
 		ssize_t extattr_get_at(
 		    int fd,
 		    _In_z_ const char *path,
@@ -3493,7 +3493,7 @@
 		    size_t nbytes
 		);
 	}
-613	AUE_EXTATTR_SET_FD	STD|CAPENABLED {
+1009	AUE_EXTATTR_SET_FILE	STD|CAPENABLED {
 		ssize_t extattr_set_at(
 		    int fd,
 		    _In_z_ const char *path,
@@ -3505,7 +3505,7 @@
 		    int options
 		);
 	}
-614	AUE_EXTATTR_LIST_FD	STD|CAPENABLED {
+1010	AUE_EXTATTR_LIST_FILE	STD|CAPENABLED {
 		ssize_t extattr_list_at(
 		    int fd,
 		    _In_z_ const char *path,
@@ -3514,27 +3514,27 @@
 		    size_t nbytes
 		);
 	}
-615	AUE_NULL	STD|CAPENABLED {
+1011	AUE_NULL	STD|CAPENABLED {
 		int ioprio_get(
 		    int which,
 		    int who
 		);
 	}
-616	AUE_NULL	STD|CAPENABLED {
+1012	AUE_SETPRIORITY	STD|CAPENABLED {
 		int ioprio_set(
 		    int which,
 		    int who,
 		    int ioprio
 		);
 	}
-617	AUE_NULL	STD|CAPENABLED {
+1013	AUE_SCHED_SETSCHEDULER	STD|CAPENABLED {
 		int sched_setattr(
 		    pid_t pid,
 		    _Inout_ struct sched_attr *attr,
 		    u_int flags
 		);
 	}
-618	AUE_NULL	STD|CAPENABLED {
+1014	AUE_NULL	STD|CAPENABLED {
 		int sched_getattr(
 		    pid_t pid,
 		    _Out_writes_bytes_(size) struct sched_attr *attr,

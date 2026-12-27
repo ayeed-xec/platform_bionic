@@ -232,13 +232,6 @@ struct shm_largepage_conf {
 #define	MFD_HUGE_2GB			(31 << MFD_HUGE_SHIFT)
 #define	MFD_HUGE_16GB			(34 << MFD_HUGE_SHIFT)
 
-/*
- * Flags for mremap().
- */
-#define	MREMAP_MAYMOVE			0x00000001
-#define	MREMAP_FIXED			0x00000002
-#define	MREMAP_DONTUNMAP		0x00000004
-
 #endif /* __BSD_VISIBLE */
 
 /*
@@ -325,6 +318,7 @@ int	shm_access(struct shmfd *shmfd, struct ucred *ucred, int flags);
 struct shmfd *shm_alloc(struct ucred *ucred, mode_t mode, bool largepage);
 struct shmfd *shm_hold(struct shmfd *shmfd);
 void	shm_drop(struct shmfd *shmfd);
+struct shmfd *shm_from_object(struct vm_object *obj);
 int	shm_dotruncate(struct shmfd *shmfd, off_t length);
 bool	shm_largepage(struct shmfd *shmfd);
 void	shm_remove_prison(struct prison *pr);
@@ -369,8 +363,6 @@ int	shm_unlink(const char *);
 #endif
 #if __BSD_VISIBLE
 int	memfd_create(const char *, unsigned int);
-int	mname(void *, size_t, const char *);
-void	*mremap(void *, size_t, size_t, int, ...);
 int	shm_create_largepage(const char *, int, int, int, mode_t);
 int	shm_rename(const char *, const char *, int);
 #endif
