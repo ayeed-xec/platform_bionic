@@ -33,9 +33,8 @@
  * BLKROSET also have the Linux values: FreeBSD has no buffer flush and no
  * read-only flag of a disk, and gives ENOTTY for them.  The MS_* flags
  * have the Linux values, which mount() maps to FreeBSD mount options.
- * FIFREEZE and FITHAW have the Linux values: FreeBSD suspends a file system
- * only while the program that asked holds /dev/ufssuspend open, and gives
- * ENOTTY for them.
+ * FIFREEZE and FITHAW are the FreeBSD file ioctls FIOFREEZE and FIOTHAW,
+ * which take no argument.
  */
 
 #pragma once
@@ -69,8 +68,8 @@
 
 #define	BLKROSET		0x125d
 #define	BLKFLSBUF		0x1261
-#define	FIFREEZE		0xc0045877
-#define	FITHAW			0xc0045878
+#define	FIFREEZE		0x20006666	/* FIOFREEZE */
+#define	FITHAW			0x20006667	/* FIOTHAW */
 
 #define	MS_RDONLY		0x00000001
 #define	MS_NOSUID		0x00000002
