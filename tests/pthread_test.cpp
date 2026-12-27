@@ -35,6 +35,7 @@
 
 #include <atomic>
 #include <future>
+#include <thread>
 #include <vector>
 
 #include <android-base/macros.h>
@@ -3249,9 +3250,28 @@ TEST(pthread, pthread_setschedparam_SCHED_OTHER_needs_no_privilege) {
   ASSERT_EQ(SCHED_OTHER, policy);
   ASSERT_EQ(0, param.sched_priority);
 
+  // A process id and a thread id are both good.
+  ASSERT_EQ(0, sched_setscheduler(getpid(), SCHED_OTHER, &param));
+  ASSERT_EQ(0, sched_setscheduler(gettid(), SCHED_OTHER, &param));
+
   param.sched_priority = 1;
   ASSERT_ERRNO_FAILURE(EINVAL, -1, sched_setscheduler(0, SCHED_OTHER, &param));
   ASSERT_EQ(EINVAL, pthread_setschedparam(pthread_self(), SCHED_OTHER, &param));
+}
+
+TEST(pthread, sched_setscheduler_clears_SCHED_RESET_ON_FORK) {
+  // Do this in a thread, because an unprivileged user cannot clear the flag again.
+  std::thread([] {
+    sched_param param = {};
+    ASSERT_EQ(0, sched_setscheduler(0, SCHED_OTHER | SCHED_RESET_ON_FORK, &param));
+    ASSERT_EQ(SCHED_OTHER | SCHED_RESET_ON_FORK, sched_getscheduler(0));
+    if (sched_setscheduler(0, SCHED_OTHER, &param) == 0) {
+      ASSERT_EQ(SCHED_OTHER, sched_getscheduler(0));
+    } else {
+      ASSERT_ERRNO(EPERM);
+      ASSERT_EQ(SCHED_OTHER | SCHED_RESET_ON_FORK, sched_getscheduler(0));
+    }
+  }).join();
 }
 
 extern "C" bool android_run_on_all_threads(bool (*func)(void*), void* arg);

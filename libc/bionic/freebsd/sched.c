@@ -44,10 +44,8 @@
  *
  * SCHED_OTHER takes only the priority 0, as on Linux.  Linux lets any
  * user set it, but FreeBSD's sched_setscheduler(2) wants a privilege for
- * each policy.  rtprio_thread(2) wants none for the timeshare class, so
- * sched_setscheduler() sets SCHED_OTHER with it.  rtprio_thread(2) takes
- * no SCHED_RESET_ON_FORK, so SCHED_OTHER with that flag still goes to
- * sched_setscheduler(2).
+ * it when SCHED_RESET_ON_FORK is not there.  rtprio_thread(2) wants none
+ * for the timeshare class, so sched_other() uses it for such a user.
  *
  * A timeshare priority of rtprio_thread(2) runs from PRI_MIN_TIMESHARE
  * (0) to PRI_MAX_TIMESHARE - PRI_MIN_TIMESHARE, and the kernel adds
@@ -78,6 +76,7 @@
 #include <errno.h>
 #include <sched.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "stubs.h"
 
@@ -100,6 +99,8 @@ int	__sched_getscheduler(pid_t);
 int	__sched_rr_get_interval(pid_t, struct timespec *);
 int	__sched_setparam(pid_t, const struct sched_param *);
 int	__sched_setscheduler(pid_t, int, const struct sched_param *);
+
+static int	sched_other(pid_t);
 
 static int
 einval(void)
@@ -144,11 +145,11 @@ sched_setscheduler(pid_t id, int policy, const struct sched_param *param)
 	case SCHED_OTHER:
 		if (param->sched_priority != 0)
 			return (einval());
-		if ((policy & SCHED_RESET_ON_FORK) != 0)
-			return (__sched_setscheduler(id, policy, param));
-		rtp.type = RTP_PRIO_NORMAL;
-		rtp.prio = PRI_MAX_TIMESHARE - PRI_MIN_TIMESHARE;
-		return (__rtprio_thread(RTP_SET, id, &rtp));
+		if (__sched_setscheduler(id, policy, param) == 0)
+			return (0);
+		if (errno != EPERM || policy != SCHED_OTHER)
+			return (-1);
+		return (sched_other(id));
 	case SCHED_IDLE:
 		if (policy != SCHED_IDLE || param->sched_priority != 0)
 			return (einval());
@@ -161,6 +162,39 @@ sched_setscheduler(pid_t id, int policy, const struct sched_param *param)
 	if (param->sched_priority < 0 || param->sched_priority > max)
 		return (einval());
 	return (__sched_setscheduler(id, policy, param));
+}
+
+/*
+ * Set SCHED_OTHER for a user without the privilege.
+ */
+static int
+sched_other(pid_t id)
+{
+	struct rtprio rtp;
+	int policy;
+
+	policy = __sched_getscheduler(id);
+	if (policy == -1)
+		return (-1);
+	/* As on Linux, only a privileged user clears the flag. */
+	if ((policy & SCHED_RESET_ON_FORK) != 0) {
+		errno = EPERM;
+		return (-1);
+	}
+	rtp.type = RTP_PRIO_NORMAL;
+	rtp.prio = PRI_MAX_TIMESHARE - PRI_MIN_TIMESHARE;
+	if (__rtprio_thread(RTP_SET, id, &rtp) == 0)
+		return (0);
+	/*
+	 * rtprio_thread(2) does not know a process id.  The caller's own one
+	 * needs no change when its main thread has the policy.
+	 */
+	if (errno == ESRCH) {
+		if (id == getpid() && policy == SCHED_OTHER)
+			return (0);
+		errno = EPERM;
+	}
+	return (-1);
 }
 
 int
