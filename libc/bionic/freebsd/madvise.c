@@ -31,6 +31,9 @@
  * MADV_DONTFORK goes to minherit(2).  Advice that FreeBSD does not have
  * fails with EINVAL, as on a Linux kernel without the feature.
  *
+ * MADV_DOFORK also ends MADV_WIPEONFORK for the range, because FreeBSD has
+ * one inheritance value for each map entry.
+ *
  * FreeBSD MADV_DONTNEED does not zero anonymous pages (probe P3).  Code
  * that needs zeroed pages must not use it until the emulation does that.
  */
