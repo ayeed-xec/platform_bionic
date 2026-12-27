@@ -32,7 +32,8 @@
  * non-blocking.  An error after the first message stops the loop, and the
  * count of received messages is returned; the next call reports the error.
  * As on Linux, at most UIO_MAXIOV messages are received, and the timeout is
- * checked only after each message, so a call can block past it.
+ * checked only after each message, so a call can block past it.  A call for
+ * no messages still fails for a descriptor that is not a socket.
  */
 
 #include <sys/socket.h>
@@ -48,8 +49,10 @@ __recvmmsg(int fd, struct mmsghdr *msgs, unsigned int n, int flags,
     const struct timespec *timeout)
 {
 	struct timespec end, now;
-	unsigned int i;
 	ssize_t len;
+	unsigned int i;
+	socklen_t optlen;
+	int type;
 
 	if (timeout != NULL) {
 		if (timeout->tv_sec < 0 || timeout->tv_nsec < 0 ||
@@ -64,6 +67,10 @@ __recvmmsg(int fd, struct mmsghdr *msgs, unsigned int n, int flags,
 			end.tv_sec++;
 			end.tv_nsec -= 1000000000;
 		}
+	}
+	if (n == 0) {
+		optlen = sizeof(type);
+		return (getsockopt(fd, SOL_SOCKET, SO_TYPE, &type, &optlen));
 	}
 	if (n > UIO_MAXIOV)
 		n = UIO_MAXIOV;

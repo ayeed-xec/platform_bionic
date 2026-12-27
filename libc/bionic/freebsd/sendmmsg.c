@@ -30,7 +30,8 @@
  * in FreeBSD's libc, this sends the messages one at a time with sendmsg(2).
  * An error after the first message stops the loop, and the count of sent
  * messages is returned; the next call reports the error.  As on Linux, at
- * most UIO_MAXIOV messages are sent.
+ * most UIO_MAXIOV messages are sent, and a call for no messages still fails
+ * for a descriptor that is not a socket.
  */
 
 #include <sys/socket.h>
@@ -42,9 +43,15 @@ int
 __sendmmsg(int fd, const struct mmsghdr *msgs, unsigned int n, int flags)
 {
 	struct mmsghdr *m;
-	unsigned int i;
 	ssize_t len;
+	unsigned int i;
+	socklen_t optlen;
+	int type;
 
+	if (n == 0) {
+		optlen = sizeof(type);
+		return (getsockopt(fd, SOL_SOCKET, SO_TYPE, &type, &optlen));
+	}
 	if (n > UIO_MAXIOV)
 		n = UIO_MAXIOV;
 	/* The kernel writes msg_len on Linux, so bionic's const is not kept. */
