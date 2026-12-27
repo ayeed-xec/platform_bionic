@@ -32,8 +32,8 @@
  * bionic-freebsd.
  *
  * The FreeBSD system calls take a thread id, as on Linux, and
- * sched_setscheduler(2) takes SCHED_RESET_ON_FORK.  Each function makes
- * one system call.  A negative id gives EINVAL, as on Linux; FreeBSD gives
+ * sched_setscheduler(2) takes SCHED_RESET_ON_FORK.
+ * A negative id gives EINVAL, as on Linux; FreeBSD gives
  * ESRCH.
  *
  * Linux checks the policy and the priority before the privilege, FreeBSD
@@ -45,7 +45,9 @@
  * SCHED_OTHER takes only the priority 0, as on Linux.  Linux lets any
  * user set it, but FreeBSD's sched_setscheduler(2) wants a privilege for
  * it when SCHED_RESET_ON_FORK is not there.  rtprio_thread(2) wants none
- * for the timeshare class, so sched_other() uses it for such a user.
+ * for the timeshare class, so sched_other() uses it for such a user.  It
+ * takes only a thread id, so the process id of another process then gives
+ * EPERM.
  *
  * A timeshare priority of rtprio_thread(2) runs from PRI_MIN_TIMESHARE
  * (0) to PRI_MAX_TIMESHARE - PRI_MIN_TIMESHARE, and the kernel adds
@@ -74,6 +76,7 @@
 #include <sys/types.h>
 
 #include <errno.h>
+#include <pthread.h>
 #include <sched.h>
 #include <time.h>
 #include <unistd.h>
@@ -99,6 +102,8 @@ int	__sched_getscheduler(pid_t);
 int	__sched_rr_get_interval(pid_t, struct timespec *);
 int	__sched_setparam(pid_t, const struct sched_param *);
 int	__sched_setscheduler(pid_t, int, const struct sched_param *);
+
+extern void	*__main_thread;
 
 static int	sched_other(pid_t);
 
@@ -183,17 +188,13 @@ sched_other(pid_t id)
 	}
 	rtp.type = RTP_PRIO_NORMAL;
 	rtp.prio = PRI_MAX_TIMESHARE - PRI_MIN_TIMESHARE;
+	/* The process id is the main thread, as on Linux. */
+	if (id == getpid())
+		id = pthread_gettid_np((pthread_t)__main_thread);
 	if (__rtprio_thread(RTP_SET, id, &rtp) == 0)
 		return (0);
-	/*
-	 * rtprio_thread(2) does not know a process id.  The caller's own one
-	 * needs no change when its main thread has the policy.
-	 */
-	if (errno == ESRCH) {
-		if (id == getpid() && policy == SCHED_OTHER)
-			return (0);
+	if (errno == ESRCH)
 		errno = EPERM;
-	}
 	return (-1);
 }
 
