@@ -49,7 +49,7 @@ int	__statfs(const char *, struct __freebsd_statfs *);
 int	__fstatfs(int, struct __freebsd_statfs *);
 
 static const struct {
-	const char	*name;
+	char		 name[8];
 	uint64_t	 magic;
 } fs_types[] = {
 	{ "cd9660",	ISOFS_SUPER_MAGIC },
@@ -75,7 +75,8 @@ convert(const struct __freebsd_statfs *src, struct statfs *dst)
 
 	memset(dst, 0, sizeof(*dst));
 	for (i = 0; i < sizeof(fs_types) / sizeof(fs_types[0]); i++) {
-		if (strcmp(src->f_fstypename, fs_types[i].name) == 0) {
+		if (src->f_fstypename[0] == fs_types[i].name[0] &&
+		    strcmp(src->f_fstypename, fs_types[i].name) == 0) {
 			dst->f_type = fs_types[i].magic;
 			break;
 		}
@@ -107,7 +108,8 @@ convert(const struct __freebsd_statfs *src, struct statfs *dst)
 int
 statfs(const char *path, struct statfs *buf)
 {
-	struct __freebsd_statfs fs;
+	/* The kernel fills all of it; do not zero 2 KB before each call. */
+	struct __freebsd_statfs fs __attribute__((uninitialized));
 
 	if (__statfs(path, &fs) != 0)
 		return (-1);
@@ -118,7 +120,7 @@ statfs(const char *path, struct statfs *buf)
 int
 fstatfs(int fd, struct statfs *buf)
 {
-	struct __freebsd_statfs fs;
+	struct __freebsd_statfs fs __attribute__((uninitialized));
 
 	if (__fstatfs(fd, &fs) != 0)
 		return (-1);
