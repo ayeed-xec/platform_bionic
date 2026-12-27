@@ -35,7 +35,8 @@
 #include "private/ScopedFd.h"
 
 #if defined(__FreeBSD__)
-// /dev/urandom is a symbolic link to this device, and O_NOFOLLOW refuses a link.
+// /dev/urandom is a symbolic link to this device, and O_NOFOLLOW refuses a link.  A read waits
+// until the kernel has a seed.
 #define URANDOM_PATH "/dev/random"
 #else
 #define URANDOM_PATH "/dev/urandom"
