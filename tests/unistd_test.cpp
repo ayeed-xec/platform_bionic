@@ -25,9 +25,7 @@
 #include <libgen.h>
 #include <limits.h>
 #include <stdint.h>
-#if !defined(__FreeBSD__)  // No capabilities yet (parity K6).
 #include <sys/capability.h>
-#endif
 #include <sys/param.h>
 #include <sys/resource.h>
 #include <sys/syscall.h>
