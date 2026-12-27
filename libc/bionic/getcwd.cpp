@@ -27,6 +27,7 @@
  */
 
 #include <errno.h>
+#include <limits.h>
 #include <malloc.h>
 #include <string.h>
 #include <unistd.h>
@@ -59,6 +60,13 @@ char* getcwd(char* buf, size_t size) {
   int rc = __getcwd(buf, allocated_size);
   if (rc == -1) {
     free(allocated_buf);
+#if defined(__FreeBSD__)
+    // FreeBSD gives EINVAL for a buffer of one byte and ENOMEM for a path that does not fit.  The
+    // kernel builds at most PATH_MAX bytes, so a larger buffer does not help then.
+    if (errno == EINVAL || errno == ENOMEM) {
+      errno = (allocated_size < PATH_MAX) ? ERANGE : ENAMETOOLONG;
+    }
+#endif
     // __getcwd set errno.
     return nullptr;
   }

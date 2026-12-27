@@ -55,6 +55,8 @@ readv(int, const struct iovec*, int)                arm64  E  readv
 writev(int, const struct iovec*, int)               arm64  E  writev
 pread64|pread:pread(int, void*, size_t, off_t)      arm64  N  pread64
 pwrite64|pwrite:pwrite(int, const void*, size_t, off_t)  arm64  N  pwrite64
+preadv|preadv64:preadv(int, const struct iovec*, unsigned int, off_t)  arm64  E  preadv
+pwritev|pwritev64:pwritev(int, const struct iovec*, unsigned int, off_t)  arm64  E  pwritev
 __openat:openat(int, const char*, int, mode_t)      arm64  E  openat
 __close:close(int)                                  arm64  E  close
 lseek|lseek64(int, off_t, int)                      arm64  E  lseek
@@ -76,12 +78,9 @@ mkdirat(int, const char*, mode_t)                   arm64  E  mkdirat
 readlinkat(int, const char*, char*, size_t)         arm64  E  readlinkat
 symlinkat(const char*, int, const char*)            arm64  E  symlinkat
 __getdirentries:getdirentries(int, char*, size_t, off_t*)  arm64  N  getdents64
-__extattr_get_fd:extattr_get_fd(int, int, const char*, void*, size_t)  arm64  N  fgetxattr
-__extattr_get_file:extattr_get_file(const char*, int, const char*, void*, size_t)  arm64  N  getxattr
-__extattr_get_link:extattr_get_link(const char*, int, const char*, void*, size_t)  arm64  N  lgetxattr
-__extattr_set_fd:extattr_set_fd(int, int, const char*, const void*, size_t)  arm64  N  fsetxattr
-__extattr_set_file:extattr_set_file(const char*, int, const char*, const void*, size_t)  arm64  N  setxattr
-__extattr_set_link:extattr_set_link(const char*, int, const char*, const void*, size_t)  arm64  N  lsetxattr
+__extattr_get_at:extattr_get_at(int, const char*, int, int, const char*, void*, size_t)  arm64  N  getxattr
+__extattr_set_at:extattr_set_at(int, const char*, int, int, const char*, const void*, size_t, int)  arm64  N  setxattr
+__extattr_list_at:extattr_list_at(int, const char*, int, void*, size_t)  arm64  N  listxattr
 __extattr_delete_fd:extattr_delete_fd(int, int, const char*)  arm64  N  fremovexattr
 __extattr_delete_file:extattr_delete_file(const char*, int, const char*)  arm64  N  removexattr
 __extattr_delete_link:extattr_delete_link(const char*, int, const char*)  arm64  N  lremovexattr
@@ -116,8 +115,9 @@ sync()                                              arm64  E  sync
 utimensat(int, const char*, const struct timespec*, int)  arm64  E  utimensat
 # On Linux futimens() is utimensat() with no path; FreeBSD has the call.
 futimens(int, const struct timespec*)               arm64  N  utimensat
-# posix_fallocate(2) returns a FreeBSD errno; freebsd/posix_fallocate.c
-# maps it.
+# posix_fadvise(2) and posix_fallocate(2) return a FreeBSD errno;
+# freebsd/posix_fallocate.c maps it.
+__posix_fadvise:posix_fadvise(int, off_t, off_t, int)  arm64  N  fadvise64
 __posix_fallocate:posix_fallocate(int, off_t, off_t)  arm64  N  fallocate
 # freebsd/swap.c maps the flags of swapon() and swapoff().
 __swapon:swapon(const char*)                        arm64  E  swapon
@@ -127,6 +127,7 @@ __swapoff:swapoff(const char*, unsigned int)        arm64  E  swapoff
 __mmap:mmap(void*, size_t, int, int, int, off_t)    arm64  E  mmap
 munmap(void*, size_t)                               arm64  E  munmap
 __mremap:mremap(void*, size_t, size_t, int, void*)  arm64  E  mremap
+__mname:mname(void*, size_t, const char*)          arm64  E  mname
 __mprotect:mprotect(void*, size_t, int)             arm64  E  mprotect
 __madvise:madvise(void*, size_t, int)               arm64  E  madvise
 mlock(const void*, size_t)                          arm64  E  mlock
@@ -180,6 +181,7 @@ __thr_set_name:thr_set_name(long, const char*)      arm64  F  -
 __umtx_op|_umtx_op:_umtx_op(void*, int, unsigned long, void*, void*)  arm64  F  -
 __cpuset_getaffinity:cpuset_getaffinity(int, int, id_t, size_t, void*)  arm64  N  sched_getaffinity
 __cpuset_setaffinity:cpuset_setaffinity(int, int, id_t, size_t, const void*)  arm64  N  sched_setaffinity
+sched_getcpu()                                      arm64  N  getcpu
 sched_yield()                                       arm64  E  sched_yield
 __rtprio_thread:rtprio_thread(int, pid_t, struct rtprio*)  arm64  F  -
 __sched_getscheduler:sched_getscheduler(pid_t)      arm64  E  sched_getscheduler
@@ -189,6 +191,8 @@ __sched_setscheduler:sched_setscheduler(pid_t, int, const struct sched_param*)  
 __sched_rr_get_interval:sched_rr_get_interval(pid_t, struct timespec*)  arm64  E  sched_rr_get_interval
 __sched_get_priority_max:sched_get_priority_max(int)  arm64  E  sched_get_priority_max
 __sched_get_priority_min:sched_get_priority_min(int)  arm64  E  sched_get_priority_min
+sched_setattr(pid_t, struct sched_attr*, unsigned int)  arm64  E  sched_setattr
+sched_getattr(pid_t, struct sched_attr*, unsigned int, unsigned int)  arm64  E  sched_getattr
 
 # Sockets.
 __socket:socket(int, int, int)                      arm64  E  socket
@@ -244,6 +248,9 @@ epoll_ctl(int, int, int, struct epoll_event*)       arm64  E  epoll_ctl
 __epoll_pwait2:epoll_pwait2(int, struct epoll_event*, int, const struct timespec*, const sigset_t*)  arm64  E  epoll_pwait2
 __inotify_add_watch_at:inotify_add_watch_at(int, int, const char*, uint32_t)  arm64  N  inotify_add_watch
 inotify_rm_watch(int, uint32_t)                     arm64  E  inotify_rm_watch
+
+# mac_privsets(4): capget(), capset() and the capability options of prctl().
+__mac_syscall:mac_syscall(const char*, int, void*)  arm64  F  -
 
 # Kernel modules.
 kldload(const char*)                                arm64  F  -
