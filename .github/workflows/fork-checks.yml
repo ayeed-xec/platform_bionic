@@ -1,0 +1,84 @@
+# Copyright (c) 2026 Ayeed Shaikh <Ayeed.AI10@race.reva.edu.in>
+#
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions
+# are met:
+# 1. Redistributions of source code must retain the above copyright
+#    notice, this list of conditions and the following disclaimer.
+# 2. Redistributions in binary form must reproduce the above copyright
+#    notice, this list of conditions and the following disclaimer in the
+#    documentation and/or other materials provided with the distribution.
+#
+# THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+# ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+# IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+# ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+# FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+# DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+# OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+# HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+# LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+# OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+# SUCH DAMAGE.
+
+name: Fork checks
+
+# Checks for each pull request of the fork: style(9) of the FreeBSD side, the
+# commit messages and the licenses.  The files of AOSP keep their own style.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: fork-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The commit of ayeed-xec/freebsd-src that has the checkstyle9.pl to use.
+  FREEBSD_SRC: 779e31d2e80eb4c47a075160f453b9482323a51a
+
+jobs:
+  style:
+    name: Style and commit messages
+    runs-on: ubuntu-24.04
+    steps:
+      # The merge commit of the pull request: its first parent is the base.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: style(9)
+        run: |
+          curl -fsS -o "$RUNNER_TEMP/checkstyle9.pl" \
+              "https://raw.githubusercontent.com/ayeed-xec/freebsd-src/$FREEBSD_SRC/tools/build/checkstyle9.pl"
+          git diff --text HEAD^1 HEAD -- 'libc/bionic/freebsd/*.[ch]' \
+              'libc/arch-*/freebsd/*.[ch]' 'libc/include/bits/freebsd/*.h' \
+              'libc/include/linux-compat/*.h' 'libc/private/*freebsd*.h' \
+              > "$RUNNER_TEMP/pr.diff"
+          sh .github/check-style.sh "$RUNNER_TEMP/checkstyle9.pl" "$RUNNER_TEMP/pr.diff"
+      - name: Commit messages
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate \
+              "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.number }}/commits" \
+              --jq '.[] | .sha[0:9] + " " + (.commit.message | gsub("\n"; " "))' \
+              > "$RUNNER_TEMP/messages"
+          test -s "$RUNNER_TEMP/messages"
+          ! grep -iE 'co-authored-by:.*(claude|codex|anthropic|openai)|generated with|claude' \
+              "$RUNNER_TEMP/messages"
+
+  license:
+    name: Licenses and GPL markers
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - run: sh .github/check-license.sh HEAD^1 HEAD

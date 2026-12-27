@@ -139,3 +139,28 @@ TEST(sys_xattr, flistattr_invalid_fd) {
   char buf[65536];  // 64kB is max possible xattr list size. See "man 7 xattr".
   ASSERT_ERRNO_FAILURE(EBADF, -1, flistxattr(-1, buf, sizeof(buf)));
 }
+
+TEST(sys_xattr, listed_names_are_readable) {
+  TemporaryFile tf;
+  char buf[1024];
+  ASSERT_EQ(0, fsetxattr(tf.fd, "user.foo", "bar", 4, 0));
+  if (fsetxattr(tf.fd, "trusted.foo", "bar", 4, 0) == -1) {
+    ASSERT_ERRNO(EPERM);
+    GTEST_SKIP() << "trusted attributes need a privilege";
+  }
+  ssize_t size = flistxattr(tf.fd, buf, sizeof(buf));
+  ASSERT_GT(size, 0);
+  bool found = false;
+  for (const char* name = buf; name < buf + size; name += strlen(name) + 1) {
+    ASSERT_NE(-1, fgetxattr(tf.fd, name, nullptr, 0)) << name;
+    if (strcmp(name, "trusted.foo") == 0) found = true;
+  }
+  ASSERT_TRUE(found);
+}
+
+TEST(sys_xattr, at_fdcwd_is_no_fd) {
+  char buf[16];
+  ASSERT_ERRNO_FAILURE(EBADF, -1, fgetxattr(AT_FDCWD, "user.foo", buf, sizeof(buf)));
+  ASSERT_ERRNO_FAILURE(EBADF, -1, fsetxattr(AT_FDCWD, "user.foo", "bar", 4, 0));
+  ASSERT_ERRNO_FAILURE(EBADF, -1, flistxattr(AT_FDCWD, buf, sizeof(buf)));
+}

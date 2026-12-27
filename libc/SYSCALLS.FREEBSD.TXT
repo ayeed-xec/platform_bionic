@@ -127,6 +127,7 @@ __swapoff:swapoff(const char*, unsigned int)        arm64  E  swapoff
 __mmap:mmap(void*, size_t, int, int, int, off_t)    arm64  E  mmap
 munmap(void*, size_t)                               arm64  E  munmap
 __mremap:mremap(void*, size_t, size_t, int, void*)  arm64  E  mremap
+__mname:mname(void*, size_t, const char*)          arm64  E  mname
 __mprotect:mprotect(void*, size_t, int)             arm64  E  mprotect
 __madvise:madvise(void*, size_t, int)               arm64  E  madvise
 mlock(const void*, size_t)                          arm64  E  mlock
@@ -247,6 +248,9 @@ epoll_ctl(int, int, int, struct epoll_event*)       arm64  E  epoll_ctl
 __epoll_pwait2:epoll_pwait2(int, struct epoll_event*, int, const struct timespec*, const sigset_t*)  arm64  E  epoll_pwait2
 __inotify_add_watch_at:inotify_add_watch_at(int, int, const char*, uint32_t)  arm64  N  inotify_add_watch
 inotify_rm_watch(int, uint32_t)                     arm64  E  inotify_rm_watch
+
+# mac_privsets(4): capget(), capset() and the capability options of prctl().
+__mac_syscall:mac_syscall(const char*, int, void*)  arm64  F  -
 
 # Kernel modules.
 kldload(const char*)                                arm64  F  -

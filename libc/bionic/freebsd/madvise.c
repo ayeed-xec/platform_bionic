@@ -28,8 +28,11 @@
 /*
  * madvise(2) for bionic-freebsd.  The MADV_* values keep the Android
  * numbers, and libc translates them to FreeBSD (ADR 0002, decision 1.3).
- * The fork advice goes to minherit(2).  Advice that FreeBSD does not have
+ * MADV_DONTFORK goes to minherit(2).  Advice that FreeBSD does not have
  * fails with EINVAL, as on a Linux kernel without the feature.
+ *
+ * MADV_DOFORK also ends MADV_WIPEONFORK for the range, because FreeBSD has
+ * one inheritance value for each map entry.
  *
  * FreeBSD MADV_DONTNEED does not zero anonymous pages (probe P3).  Code
  * that needs zeroed pages must not use it until the emulation does that.
@@ -65,10 +68,11 @@ madvise(void *addr, size_t len, int advice)
 	case MADV_DONTFORK:
 		return (minherit(addr, len, INHERIT_NONE));
 	case MADV_DOFORK:
+		return (__madvise(addr, len, __FREEBSD_MADV_DOFORK));
 	case MADV_KEEPONFORK:
-		return (minherit(addr, len, INHERIT_COPY));
+		return (__madvise(addr, len, __FREEBSD_MADV_KEEPONFORK));
 	case MADV_WIPEONFORK:
-		return (minherit(addr, len, INHERIT_ZERO));
+		return (__madvise(addr, len, __FREEBSD_MADV_WIPEONFORK));
 	}
 	errno = EINVAL;
 	return (-1);
