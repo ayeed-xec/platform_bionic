@@ -48,11 +48,11 @@ static inline __attribute__((artificial)) __attribute__((always_inline)) void tr
       continue;
     }
 
-    if (cmsg->cmsg_len <= sizeof(struct cmsghdr)) {
+    if (cmsg->cmsg_len <= CMSG_LEN(0)) {
       continue;
     }
 
-    size_t data_length = cmsg->cmsg_len - sizeof(struct cmsghdr);
+    size_t data_length = cmsg->cmsg_len - CMSG_LEN(0);
     if (data_length % sizeof(int) != 0) {
       async_safe_fatal("invalid cmsg length: %zu", data_length);
     }
