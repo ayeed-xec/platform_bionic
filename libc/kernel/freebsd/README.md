@@ -27,15 +27,16 @@ SUCH DAMAGE.
 
 # The FreeBSD system call table of bionic-freebsd
 
-`syscalls.master` is a copy of `sys/kern/syscalls.master` of the freebsd-src fork,
-branch `android-native-15.1`. The kernel that bionic-freebsd runs on is built from that
-branch, so its new system calls (for example `epoll_ctl` and `epoll_pwait2`) are in this
-file and not in the `syscalls.master` of a stock FreeBSD 15.1.
+`syscalls.master` is the `sys/kern/syscalls.master` of the freebsd-src fork, branch
+`android-native-15.1`, with the system calls of the fork at the end. In the kernel these
+calls are not in `syscalls.master`: `sys/kern/extra_sysent.c` has them, and
+`sys/sys/extra_syscall.h` has their numbers, which start at 1000. Thus a system call that
+FreeBSD adds cannot take one of these numbers.
 
 The build makes the system call stubs (`SYSCALLS.FREEBSD.TXT`) and
 `libc/include/bits/freebsd/syscall_numbers.h` from this file. When the fork adds a
-system call, copy its `syscalls.master` here in the same change as the rows of
-`SYSCALLS.FREEBSD.TXT`.
+system call, add it here with the number of `extra_syscall.h`, in the same change as the
+row of `SYSCALLS.FREEBSD.TXT`.
 
 # The FreeBSD kernel headers of the ABI check
 
