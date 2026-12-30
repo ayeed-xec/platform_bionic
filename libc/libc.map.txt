@@ -1844,3 +1844,19 @@ LIBC_PLATFORM {
     android_net_res_stats_aggregate;
     android_net_res_stats_get_usable_servers;
 } LIBC_Q;
+
+# FreeBSD-only platform symbols of bionic-freebsd: the mac(3) calls.
+LIBC_FREEBSD_PLATFORM {
+  global:
+    mac_get_fd;
+    mac_get_file;
+    mac_get_link;
+    mac_get_peer;
+    mac_get_pid;
+    mac_get_proc;
+    mac_set_fd;
+    mac_set_file;
+    mac_set_link;
+    mac_set_proc;
+    mac_syscall;
+} LIBC_PLATFORM;
