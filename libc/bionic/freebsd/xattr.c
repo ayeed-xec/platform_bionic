@@ -26,8 +26,10 @@
  */
 
 /*
- * The xattr calls of bionic-freebsd on FreeBSD extattr(2).  Each call is one
- * extattr call.  A Linux name has a name space prefix:
+ * The xattr calls of bionic-freebsd on FreeBSD extattr(2).  Each get, set
+ * and list is one extattr_*_at(2) call, which has the Linux size rules
+ * (ERANGE for a short buffer) and the XATTR_CREATE and XATTR_REPLACE
+ * checks.  A Linux name has a name space prefix:
  *
  * "user.N"	the user name space, attribute N
  * "security.N", "trusted.N", "system.N"
@@ -37,17 +39,15 @@
  * Another prefix fails with ENOTSUP, as on Linux.  FreeBSD has no ENOATTR in
  * the Android errno numbers; the system call stubs give ENODATA for it.
  *
+ * extattr_list_at(2) gives "system.<name>" for a name of the system name
+ * space; the list calls remove "system." from a name that then has one of
+ * the three prefixes.  They leave out the other system names, for example
+ * the "posix1e.acl_access" of an ACL, because no Linux name reaches them.
+ * The size query counts the text that is not in the list.
+ *
  * "security.selinux" is not an extattr: it is the label of mac_sebsd(4),
  * which the mac(3) calls read and set.  The kernel keeps that label, so it
  * cannot be removed: EACCES, as on Android.
- *
- * Not in one call, so not here (recorded gaps):
- * XATTR_CREATE, XATTR_REPLACE	extattr_set has no flags; a check before the
- *				set is a second call and a race.  ENOTSUP.
- * ERANGE			extattr_get copies what fits and returns its
- *				length, as read(2) does.
- * listxattr			a list is one call for each name space, and
- *				the names need a new format.  ENOTSUP.
  */
 
 #include <sys/types.h>
@@ -55,6 +55,7 @@
 #include <sys/xattr.h>
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -64,18 +65,25 @@
 /* FreeBSD <sys/extattr.h>. */
 #define	EXTATTR_NAMESPACE_USER		1
 #define	EXTATTR_NAMESPACE_SYSTEM	2
+#define	EXTATTR_CREATE			0x0001
+#define	EXTATTR_REPLACE			0x0002
 
-ssize_t	__extattr_get_fd(int, int, const char *, void *, size_t);
-ssize_t	__extattr_get_file(const char *, int, const char *, void *, size_t);
-ssize_t	__extattr_get_link(const char *, int, const char *, void *, size_t);
-ssize_t	__extattr_set_fd(int, int, const char *, const void *, size_t);
-ssize_t	__extattr_set_file(const char *, int, const char *, const void *,
+ssize_t	__extattr_get_at(int, const char *, int, int, const char *, void *,
 	    size_t);
-ssize_t	__extattr_set_link(const char *, int, const char *, const void *,
-	    size_t);
+ssize_t	__extattr_set_at(int, const char *, int, int, const char *,
+	    const void *, size_t, int);
+ssize_t	__extattr_list_at(int, const char *, int, void *, size_t);
 int	__extattr_delete_fd(int, int, const char *);
 int	__extattr_delete_file(const char *, int, const char *);
 int	__extattr_delete_link(const char *, int, const char *);
+
+static int
+xattr_system_name(const char *name)
+{
+	return (strncmp(name, "security.", 9) == 0 ||
+	    strncmp(name, "trusted.", 8) == 0 ||
+	    strncmp(name, "system.", 7) == 0);
+}
 
 /*
  * Split a Linux attribute name into a name space and a FreeBSD name.
@@ -90,9 +98,7 @@ xattr_name(const char *name, int *ns, const char **attr)
 		*attr = name + sizeof(user) - 1;
 		return (0);
 	}
-	if (strncmp(name, "security.", 9) == 0 ||
-	    strncmp(name, "trusted.", 8) == 0 ||
-	    strncmp(name, "system.", 7) == 0) {
+	if (xattr_system_name(name)) {
 		*ns = EXTATTR_NAMESPACE_SYSTEM;
 		*attr = name;
 		return (0);
@@ -101,33 +107,86 @@ xattr_name(const char *name, int *ns, const char **attr)
 	return (-1);
 }
 
-/*
- * Only flags 0 (create or replace) is one extattr call.
- */
-static int
-xattr_flags(int flags)
+static ssize_t
+xattr_get(int fd, const char *path, int flag, const char *name, void *value,
+    size_t size)
 {
-	if (flags == 0)
-		return (0);
-	errno = (flags & ~(XATTR_CREATE | XATTR_REPLACE)) != 0 ? EINVAL :
-	    ENOTSUP;
-	return (-1);
+	const char *attr;
+	int ns;
+
+	if (xattr_name(name, &ns, &attr) != 0)
+		return (-1);
+	return (__extattr_get_at(fd, path, flag, ns, attr, value, size));
+}
+
+static int
+xattr_set(int fd, const char *path, int flag, const char *name,
+    const void *value, size_t size, int flags)
+{
+	const char *attr;
+	int ns, options;
+
+	if ((flags & ~(XATTR_CREATE | XATTR_REPLACE)) != 0) {
+		errno = EINVAL;
+		return (-1);
+	}
+	if (xattr_name(name, &ns, &attr) != 0)
+		return (-1);
+	options = ((flags & XATTR_CREATE) != 0 ? EXTATTR_CREATE : 0) |
+	    ((flags & XATTR_REPLACE) != 0 ? EXTATTR_REPLACE : 0);
+	return (__extattr_set_at(fd, path, flag, ns, attr, value, size,
+	    options) == -1 ? -1 : 0);
 }
 
 /*
- * Linux returns the size of the value for a size of 0.  FreeBSD does that
- * for a NULL buffer only.
+ * Remove "system." in place from each name that has a Linux system prefix
+ * after it, and remove the other system names.
  */
-static void *
-xattr_buf(void *value, size_t size)
+static ssize_t
+xattr_list(int fd, const char *path, int flag, char *list, size_t size)
 {
-	return (size == 0 ? NULL : value);
+	static const char sys[] = "system.";
+	char *end, *in, *name, *out;
+	ssize_t len;
+	size_t n;
+
+	len = __extattr_list_at(fd, path, flag, list, size);
+	if (len <= 0 || size == 0)
+		return (len);
+	end = list + len;
+	out = list;
+	for (in = list; in < end; in += n) {
+		n = strnlen(in, end - in) + 1;
+		name = in;
+		if (strncmp(in, sys, sizeof(sys) - 1) == 0) {
+			name += sizeof(sys) - 1;
+			if (!xattr_system_name(name))
+				continue;
+		}
+		memmove(out, name, in + n - name);
+		out += in + n - name;
+	}
+	return (out - list);
 }
 
 static bool
 is_selinux(const char *name)
 {
 	return (strcmp(name, XATTR_NAME_SELINUX) == 0);
+}
+
+/*
+ * The mac(3) calls have no flags, so setting the label is one call only
+ * without XATTR_CREATE or XATTR_REPLACE.
+ */
+static int
+selinux_flags(int flags)
+{
+	if (flags == 0)
+		return (0);
+	errno = (flags & ~(XATTR_CREATE | XATTR_REPLACE)) != 0 ? EINVAL :
+	    ENOTSUP;
+	return (-1);
 }
 
 /*
@@ -208,90 +267,71 @@ selinux_remove(void)
 ssize_t
 getxattr(const char *path, const char *name, void *value, size_t size)
 {
-	const char *attr;
-	int ns;
-
 	if (is_selinux(name))
 		return (selinux_get(-1, path, true, value, size));
-	if (xattr_name(name, &ns, &attr) != 0)
-		return (-1);
-	return (__extattr_get_file(path, ns, attr, xattr_buf(value, size),
-	    size));
+	return (xattr_get(AT_FDCWD, path, 0, name, value, size));
 }
 
 ssize_t
 lgetxattr(const char *path, const char *name, void *value, size_t size)
 {
-	const char *attr;
-	int ns;
-
 	if (is_selinux(name))
 		return (selinux_get(-1, path, false, value, size));
-	if (xattr_name(name, &ns, &attr) != 0)
-		return (-1);
-	return (__extattr_get_link(path, ns, attr, xattr_buf(value, size),
+	return (xattr_get(AT_FDCWD, path, AT_SYMLINK_NOFOLLOW, name, value,
 	    size));
 }
 
 ssize_t
 fgetxattr(int fd, const char *name, void *value, size_t size)
 {
-	const char *attr;
-	int ns;
-
+	if (fd < 0) {
+		errno = EBADF;
+		return (-1);
+	}
 	if (is_selinux(name))
 		return (selinux_get(fd, NULL, false, value, size));
-	if (xattr_name(name, &ns, &attr) != 0)
-		return (-1);
-	return (__extattr_get_fd(fd, ns, attr, xattr_buf(value, size), size));
+	return (xattr_get(fd, "", AT_EMPTY_PATH, name, value, size));
 }
 
 int
 setxattr(const char *path, const char *name, const void *value, size_t size,
     int flags)
 {
-	const char *attr;
-	int ns;
-
-	if (xattr_flags(flags) != 0)
-		return (-1);
-	if (is_selinux(name))
+	if (is_selinux(name)) {
+		if (selinux_flags(flags) != 0)
+			return (-1);
 		return (selinux_set(-1, path, true, value, size));
-	if (xattr_name(name, &ns, &attr) != 0)
-		return (-1);
-	return (__extattr_set_file(path, ns, attr, value, size) == -1 ? -1 : 0);
+	}
+	return (xattr_set(AT_FDCWD, path, 0, name, value, size, flags));
 }
 
 int
 lsetxattr(const char *path, const char *name, const void *value, size_t size,
     int flags)
 {
-	const char *attr;
-	int ns;
-
-	if (xattr_flags(flags) != 0)
-		return (-1);
-	if (is_selinux(name))
+	if (is_selinux(name)) {
+		if (selinux_flags(flags) != 0)
+			return (-1);
 		return (selinux_set(-1, path, false, value, size));
-	if (xattr_name(name, &ns, &attr) != 0)
-		return (-1);
-	return (__extattr_set_link(path, ns, attr, value, size) == -1 ? -1 : 0);
+	}
+	return (xattr_set(AT_FDCWD, path, AT_SYMLINK_NOFOLLOW, name, value,
+	    size, flags));
 }
 
 int
 fsetxattr(int fd, const char *name, const void *value, size_t size,
     int flags)
 {
-	const char *attr;
-	int ns;
-
-	if (xattr_flags(flags) != 0)
+	if (fd < 0) {
+		errno = EBADF;
 		return (-1);
-	if (is_selinux(name))
+	}
+	if (is_selinux(name)) {
+		if (selinux_flags(flags) != 0)
+			return (-1);
 		return (selinux_set(fd, NULL, false, value, size));
-	if (xattr_name(name, &ns, &attr) != 0)
-		return (-1);
-	return (__extattr_set_fd(fd, ns, attr, value, size) == -1 ? -1 : 0);
+	}
+	return (xattr_set(fd, "", AT_EMPTY_PATH, name, value, size, flags));
 }
 
 int
@@ -336,29 +376,21 @@ fremovexattr(int fd, const char *name)
 ssize_t
 listxattr(const char *path, char *list, size_t size)
 {
-	(void)path;
-	(void)list;
-	(void)size;
-	errno = ENOTSUP;
-	return (-1);
+	return (xattr_list(AT_FDCWD, path, 0, list, size));
 }
 
 ssize_t
 llistxattr(const char *path, char *list, size_t size)
 {
-	(void)path;
-	(void)list;
-	(void)size;
-	errno = ENOTSUP;
-	return (-1);
+	return (xattr_list(AT_FDCWD, path, AT_SYMLINK_NOFOLLOW, list, size));
 }
 
 ssize_t
 flistxattr(int fd, char *list, size_t size)
 {
-	(void)fd;
-	(void)list;
-	(void)size;
-	errno = ENOTSUP;
-	return (-1);
+	if (fd < 0) {
+		errno = EBADF;
+		return (-1);
+	}
+	return (xattr_list(fd, "", AT_EMPTY_PATH, list, size));
 }

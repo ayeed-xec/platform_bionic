@@ -571,13 +571,21 @@
 #define	SYS_pdrfork	600
 #define	SYS_pdwait	601
 #define	SYS_renameat2	602
-#define	SYS_syncfs	603
-#define	SYS_thr_sigqueueinfo	604
-#define	SYS_thr_get_name	605
-#define	SYS_mremap	606
-#define	SYS_rfork_ids	607
-#define	SYS_epoll_ctl	610
-#define	SYS_epoll_pwait2	611
-#define	SYS_MAXSYSCALL	612
+#define	SYS_syncfs	1000
+#define	SYS_thr_sigqueueinfo	1001
+#define	SYS_thr_get_name	1002
+#define	SYS_mremap	1003
+#define	SYS_rfork_ids	1004
+#define	SYS_mname	1005
+#define	SYS_epoll_ctl	1006
+#define	SYS_epoll_pwait2	1007
+#define	SYS_extattr_get_at	1008
+#define	SYS_extattr_set_at	1009
+#define	SYS_extattr_list_at	1010
+#define	SYS_ioprio_get	1011
+#define	SYS_ioprio_set	1012
+#define	SYS_sched_setattr	1013
+#define	SYS_sched_getattr	1014
+#define	SYS_MAXSYSCALL	1015
 
 #endif /* !_BITS_FREEBSD_SYSCALL_NUMBERS_H_ */

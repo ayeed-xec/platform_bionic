@@ -72,6 +72,7 @@ prlimit(pid_t pid, int resource, const struct rlimit *new_limit,
 	return (sysctl(mib, 5, old_limit, old_limit != NULL ? &len : NULL,
 	    new_limit, new_limit != NULL ? sizeof(*new_limit) : 0));
 }
+__strong_alias(prlimit64, prlimit);
 
 int
 setrlimit(int resource, const struct rlimit *rlp)

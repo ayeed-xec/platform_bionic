@@ -18,7 +18,10 @@
 
 #include <errno.h>
 #include <limits.h>
+#include <string.h>
 #include <unistd.h>
+
+#include <memory>
 
 #include <android-base/test_utils.h>
 
@@ -59,6 +62,17 @@ TEST(getcwd, manual_too_small) {
   // If we allocate a too-small buffer, ERANGE.
   char tiny_buf[1];
   ASSERT_ERRNO_FAILURE(ERANGE, nullptr, getcwd(tiny_buf, sizeof(tiny_buf)));
+}
+
+TEST(getcwd, manual_path_does_not_fit) {
+  // A path that needs one byte more than the buffer has also gives ERANGE.
+  char* cwd = getcwd(nullptr, 0);
+  ASSERT_TRUE(cwd != nullptr);
+  size_t length = strlen(cwd);
+  free(cwd);
+  std::unique_ptr<char[]> buf(new char[length + 1]);
+  ASSERT_ERRNO_FAILURE(ERANGE, nullptr, getcwd(buf.get(), length));
+  ASSERT_ERRNO_SUCCESS(0, buf.get(), getcwd(buf.get(), length + 1));
 }
 
 TEST(getcwd, manual_zero) {

@@ -37,18 +37,24 @@
  *			count of unread bytes.  ENOSYS.
  * mseal		Nothing stops later mprotect(2) or munmap(2) calls on a
  *			range.  ENOSYS, which callers take as an older kernel.
+ * pidfd_getfd, pidfd_open	FreeBSD 15.1 gets a process descriptor
+ *			only from pdfork(2).  ENOSYS.
+ * process_vm_readv, process_vm_writev	Only ptrace(2) and procfs reach
+ *			the memory of another process.  ENOSYS.
  * unshare, setns	FreeBSD has no namespaces.  EINVAL, as on a kernel
  *			built without them; unshare() with no flag does nothing.
  *			unshare() also gives EINVAL for CLONE_FS, CLONE_FILES
  *			and CLONE_SYSVSEM, which each Linux kernel takes.
  */
 
-#define	_GNU_SOURCE	/* unshare() and setns() of <sched.h> */
+#define	_GNU_SOURCE	/* <sched.h>, <sys/uio.h> */
 
 #include <errno.h>
 #include <sched.h>
 #include <stdint.h>
+#include <sys/pidfd.h>
 #include <sys/types.h>
+#include <sys/uio.h>
 
 int	brk(void *);
 void	*sbrk(intptr_t);
@@ -87,6 +93,53 @@ klogctl(int type, char *buf, int len)
 	(void)type;
 	(void)buf;
 	(void)len;
+	errno = ENOSYS;
+	return (-1);
+}
+
+int
+pidfd_getfd(int pidfd, int targetfd, unsigned int flags)
+{
+	(void)pidfd;
+	(void)targetfd;
+	(void)flags;
+	errno = ENOSYS;
+	return (-1);
+}
+
+int
+pidfd_open(pid_t pid, unsigned int flags)
+{
+	(void)pid;
+	(void)flags;
+	errno = ENOSYS;
+	return (-1);
+}
+
+ssize_t
+process_vm_readv(pid_t pid, const struct iovec *lvec, unsigned long liovcnt,
+    const struct iovec *rvec, unsigned long riovcnt, unsigned long flags)
+{
+	(void)pid;
+	(void)lvec;
+	(void)liovcnt;
+	(void)rvec;
+	(void)riovcnt;
+	(void)flags;
+	errno = ENOSYS;
+	return (-1);
+}
+
+ssize_t
+process_vm_writev(pid_t pid, const struct iovec *lvec, unsigned long liovcnt,
+    const struct iovec *rvec, unsigned long riovcnt, unsigned long flags)
+{
+	(void)pid;
+	(void)lvec;
+	(void)liovcnt;
+	(void)rvec;
+	(void)riovcnt;
+	(void)flags;
 	errno = ENOSYS;
 	return (-1);
 }
